@@ -16,7 +16,7 @@ A containerized multi-model AI chat interface with a Go backend (chi router, SQL
 | Layer            | Technology                              | Notes                                      |
 | ---------------- | --------------------------------------- | ------------------------------------------ |
 | Frontend         | SvelteKit (TypeScript)                  | Unified `.svelte` components, no React     |
-| Backend          | Go 1.23+ with chi router               | Native goroutines for concurrent streaming |
+| Backend          | Go 1.24+ with chi router               | Native goroutines for concurrent streaming |
 | API Gateway      | LiteLLM                                 | OpenAI-compatible passthrough proxy        |
 | Vector Database  | Qdrant (Go SDK via gRPC)                | Document embeddings for RAG                |
 | Persistence      | SQLite (embedded)                       | Chat history, roles, document metadata     |
@@ -1073,11 +1073,13 @@ This section tracks implementation status and verification outcomes completed in
 | Phase 6 | ✅ Complete | `11892cc` | 2–3 column chat UI, streaming token routing, per-column model/role selectors, loaders, and input workflow added. |
 | Phase 7 | ✅ Complete | `0ab5122`, `a667a97` | Dynamic Role Builder + Role List UI and full backend role CRUD endpoints implemented. |
 | Phase 8 | ✅ Complete | `e8681f8` | Document Manager UI added (upload, drag/drop, URL ingest, list, delete) and wired into sidebar. |
+| Phase 9 | ✅ Complete | `823e3a9` | Responsive polish shipped: mobile tab mode, toast + retry errors, theme persistence, empty states, and accessibility refinements. |
+| Phase 10 | ✅ Complete | `cd317d0` | Deployment finalized with production compose tuning, development override, and root Makefile workflows. |
 
 ### Current System State
 
 - Backend, gateway streaming, role CRUD, and document ingestion flows are implemented and build successfully.
-- Frontend supports sidebar navigation, multi-column chat, role management, and document management modals.
+- Frontend supports sidebar navigation, multi-column chat, role management, document management modals, mobile tab mode, and theme persistence.
 - Build verification has been executed after each completed frontend/backend phase.
 
 ### Known Runtime Constraints (Environment-Specific)
