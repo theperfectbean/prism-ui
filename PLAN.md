@@ -1053,3 +1053,35 @@ If a phase verification fails and the agent determines a multi-file refactor is 
 ### Zero-Prompt Rule
 
 The agent must execute these Git commands via the integrated terminal silently. It must never pause to ask the user to stage files, write commit messages, or approve a commit.
+
+---
+
+## Completed Work So Far (Phase 0 → Phase 8)
+
+This section tracks implementation status and verification outcomes completed in the repository.
+
+### Completed Milestones
+
+| Phase | Status | Commit(s) | Outcome |
+| --- | --- | --- | --- |
+| Phase 0 | ✅ Complete | `5f48ee4` | Repository scaffolded, Docker baseline in place, compose configuration validated. |
+| Phase 1 | ✅ Complete | `099a440` | Go backend foundation added (`/api/health`, `/api/models`, schema + migrations, route skeleton). |
+| Phase 2 | ✅ Complete | `5a4fd89` | Concurrent LiteLLM streaming gateway implemented with multiplexed SSE by column. |
+| Phase 3 | ✅ Complete | `8e155f3` | RAG backend added: ingestion, embedding calls, Qdrant storage/search, chat context injection. |
+| Phase 4 | ✅ Complete | `b4e18ee` | SvelteKit shell, API client, stores, global styling, and layout bootstrapping implemented. |
+| Phase 5 | ✅ Complete | `a1ad716` | Collapsible sidebar with 300ms push transition, history grouping, and touch gestures implemented. |
+| Phase 6 | ✅ Complete | `11892cc` | 2–3 column chat UI, streaming token routing, per-column model/role selectors, loaders, and input workflow added. |
+| Phase 7 | ✅ Complete | `0ab5122`, `a667a97` | Dynamic Role Builder + Role List UI and full backend role CRUD endpoints implemented. |
+| Phase 8 | ✅ Complete | `e8681f8` | Document Manager UI added (upload, drag/drop, URL ingest, list, delete) and wired into sidebar. |
+
+### Current System State
+
+- Backend, gateway streaming, role CRUD, and document ingestion flows are implemented and build successfully.
+- Frontend supports sidebar navigation, multi-column chat, role management, and document management modals.
+- Build verification has been executed after each completed frontend/backend phase.
+
+### Known Runtime Constraints (Environment-Specific)
+
+- Live model generation and embedding responses depend on valid provider keys in `.env`.
+- With placeholder keys, stream/error paths are functional but upstream model/embedding requests return `401`.
+- URL ingestion may require valid CA certificates/network policy in target runtime for HTTPS fetches.
