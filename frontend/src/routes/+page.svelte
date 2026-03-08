@@ -1,11 +1,11 @@
 <script lang="ts">
-	import ChatColumn from '$lib/components/ChatColumn.svelte';
+	import ModelComparison from '$lib/components/ModelComparison.svelte';
 	import ChatInput from '$lib/components/ChatInput.svelte';
 	import ColumnSelector from '$lib/components/ColumnSelector.svelte';
 	import { fetchConversation, streamChat, uploadDocument } from '$lib/api';
 	import { activeRole, roles } from '$lib/stores/roles';
 	import { availableModels } from '$lib/stores/models';
-	import { activeConversation, columnCount, columns } from '$lib/stores/chat';
+	import { activeConversation, activeModels, maxModels, turns, type ConversationTurn } from '$lib/stores/chat';
 	import type { ChatMessage, ConversationMessage, StreamEvent } from '$lib/api';
  	import { onMount } from 'svelte';
 
@@ -18,12 +18,8 @@
 	let toastTimer: ReturnType<typeof setTimeout> | null = null;
 	let loadingConversationId: string | null = null;
 
-	$: modelOptions = $availableModels.map((model) => model.id);
-	$: visibleColumns = mobileMode ? $columns.slice(activeMobileColumn, activeMobileColumn + 1) : $columns.slice(0, $columnCount);
-	$: isAnyStreaming = visibleColumns.some((column) => column.isStreaming);
-	$: if (mobileMode && activeMobileColumn >= $columnCount) {
-		activeMobileColumn = 0;
-	}
+	$: modelOptions = $availableModels;
+	$: isAnyStreaming = $turns.length > 0 && $turns[$turns.length - 1].responses.some((r) => r.isStreaming);
 
 	$: if ($activeConversation && $activeConversation !== loadingConversationId) {
 		void hydrateConversation($activeConversation);
@@ -40,15 +36,13 @@
 	});
 
 	$: {
-		if ($columns.length < $columnCount) {
-			columns.update((items) => {
+		if ($activeModels.length < $maxModels) {
+			activeModels.update((items) => {
 				const next = [...items];
-				while (next.length < $columnCount) {
+				while (next.length < $maxModels) {
 					next.push({
 						model: modelOptions[next.length] ?? modelOptions[0] ?? 'gpt-4o',
-						roleId: null,
-						messages: [],
-						isStreaming: false
+						roleId: null
 					});
 				}
 				return next;
@@ -56,69 +50,44 @@
 		}
 	}
 
-	function updateColumnModel(index: number, model: string) {
-		columns.update((items) =>
-			items.map((item, currentIndex) =>
-				currentIndex === index
-					? {
-							...item,
-							model
-						}
-					: item
-			)
-		);
-	}
-
-	function updateColumnRole(index: number, roleId: string | null) {
-		columns.update((items) =>
-			items.map((item, currentIndex) =>
-				currentIndex === index
-					? {
-							...item,
-							roleId
-						}
-					: item
-			)
-		);
-	}
-
 	async function handleSend(event: CustomEvent<{ text: string }>) {
 		if (isAnyStreaming) {
 			return;
 		}
-		lastSentText = event.detail.text;
+		const userText = event.detail.text;
+		lastSentText = userText;
 
 		const message: ChatMessage = {
 			role: 'user',
-			content: event.detail.text
+			content: userText
 		};
 
 		requestError = '';
-		columnErrors = Array.from({ length: $columnCount }, () => '');
+		
+		const modelsToQuery = $activeModels.slice(0, $maxModels);
+		
+		const newTurn: ConversationTurn = {
+			id: crypto.randomUUID(),
+			userMessage: userText,
+			responses: modelsToQuery.map(m => ({
+				model: m.model,
+				roleId: m.roleId,
+				content: '',
+				isStreaming: true
+			}))
+		};
 
-		columns.update((items) =>
-			items.map((item, index) => {
-				if (index >= $columnCount) {
-					return item;
-				}
-				return {
-					...item,
-					messages: [...item.messages, message, { role: 'assistant', content: '' }],
-					isStreaming: true
-				};
-			})
-		);
+		turns.update(t => [...t, newTurn]);
 
-		const selected = $columns.slice(0, $columnCount);
-		const models = selected.map((column) => column.model);
-		const roleId = selected[0]?.roleId ?? $activeRole ?? undefined;
+		const models = modelsToQuery.map((m) => m.model);
+		const roleId = modelsToQuery[0]?.roleId ?? $activeRole ?? undefined;
 
 		try {
 			await streamChat(
 				{
 					conversation_id: $activeConversation ?? undefined,
 					models,
-					messages: [message],
+					messages: buildMessageHistory($turns),
 					role_id: roleId ?? undefined
 				},
 				(streamEvent) => applyStreamEvent(streamEvent)
@@ -126,10 +95,25 @@
 		} catch (error) {
 			requestError = error instanceof Error ? error.message : 'Failed to stream response';
 			showToast('Network error. Please try again.');
-			columns.update((items) =>
-				items.map((item, index) => (index < $columnCount ? { ...item, isStreaming: false } : item))
-			);
+			turns.update(items => {
+				const next = [...items];
+				const last = next[next.length - 1];
+				if (last) {
+					last.responses = last.responses.map(r => ({ ...r, isStreaming: false }));
+				}
+				return next;
+			});
 		}
+	}
+
+	function buildMessageHistory(allTurns: ConversationTurn[]): ChatMessage[] {
+		const history: ChatMessage[] = [];
+		for (const turn of allTurns) {
+			if (turn.userMessage) {
+				history.push({ role: 'user', content: turn.userMessage });
+			}
+		}
+		return history;
 	}
 
 	function applyStreamEvent(event: StreamEvent) {
@@ -141,33 +125,28 @@
 			return;
 		}
 
-		if (event.error) {
-			columnErrors[event.column] = event.error;
-			showToast('A model request failed in one column.');
-		}
+		turns.update(items => {
+			if (items.length === 0) return items;
+			const next = [...items];
+			const lastTurn = next[next.length - 1];
+			const responseToUpdate = lastTurn.responses[event.column];
+			
+			if (!responseToUpdate) return items;
 
-		columns.update((items) =>
-			items.map((item, index) => {
-				if (index !== event.column) {
-					return item;
-				}
+			if (event.error) {
+				responseToUpdate.error = event.error;
+				responseToUpdate.isStreaming = false;
+				showToast('A model request failed in one tab.');
+			} else if (event.token) {
+				responseToUpdate.content += event.token;
+			}
 
-				const nextMessages = [...item.messages];
-				const lastIndex = nextMessages.length - 1;
-				if (lastIndex >= 0 && nextMessages[lastIndex].role === 'assistant' && event.token) {
-					nextMessages[lastIndex] = {
-						...nextMessages[lastIndex],
-						content: `${nextMessages[lastIndex].content}${event.token}`
-					};
-				}
+			if (event.done) {
+				responseToUpdate.isStreaming = false;
+			}
 
-				return {
-					...item,
-					messages: nextMessages,
-					isStreaming: event.done ? false : item.isStreaming
-				};
-			})
-		);
+			return next;
+		});
 	}
 
 	async function handleUpload(event: CustomEvent<{ file: File }>) {
@@ -199,7 +178,7 @@
 	async function hydrateConversation(conversationId: string) {
 		loadingConversationId = conversationId;
 		requestError = '';
-		columnErrors = Array.from({ length: $columnCount }, () => '');
+		turns.set([]);
 
 		try {
 			const detail = await fetchConversation(conversationId);
@@ -214,59 +193,58 @@
 	}
 
 	function applyConversationMessages(messages: ConversationMessage[]) {
-		const nextMessages: ChatMessage[][] = Array.from({ length: $columnCount }, () => []);
-
-		for (const message of messages) {
-			if (message.role === 'user' || message.role === 'system') {
-				for (let index = 0; index < $columnCount; index += 1) {
-					nextMessages[index].push({ role: message.role, content: message.content });
+		const newTurns: ConversationTurn[] = [];
+		let currentTurn: ConversationTurn | null = null;
+		
+		for (const msg of messages) {
+			if (msg.role === 'user') {
+				if (currentTurn) newTurns.push(currentTurn);
+				currentTurn = {
+					id: msg.id,
+					userMessage: msg.content,
+					responses: []
+				};
+			} else if (msg.role === 'assistant' && currentTurn) {
+				const colIndex = Number.isInteger(msg.column_index) ? msg.column_index : 0;
+				while (currentTurn.responses.length <= colIndex) {
+					currentTurn.responses.push({
+						model: 'Unknown Model',
+						roleId: null,
+						content: '',
+						isStreaming: false
+					});
 				}
-				continue;
-			}
-
-			const columnIndex = Number.isInteger(message.column_index) ? message.column_index : 0;
-			if (columnIndex >= 0 && columnIndex < $columnCount) {
-				nextMessages[columnIndex].push({ role: message.role, content: message.content });
+				currentTurn.responses[colIndex] = {
+					model: msg.model || 'Unknown',
+					roleId: null,
+					content: msg.content,
+					isStreaming: false
+				};
 			}
 		}
 
-		columns.update((items) =>
-			items.map((item, index) =>
-				index < $columnCount
-					? {
-							...item,
-							messages: nextMessages[index],
-							isStreaming: false
-					  }
-					: item
-			)
-		);
+		
+		turns.set(newTurns);
 	}
 </script>
+<div class="chat-feed-container">
+	<div class="unified-feed">
+		{#if $turns.length === 0}
+			<section class="card empty-state">
+				<p>Start a new chat to get going.</p>
+			</section>
+		{/if}
 
-<section class="chat-topbar card">
-	<div>
-		<h1>Prism UI</h1>
-		<p>Compare model answers side by side.</p>
-	</div>
-	<ColumnSelector />
-</section>
-
-{#if mobileMode}
-	<div class="mobile-tabs card" role="tablist" aria-label="Model output tabs">
-		{#each $columns.slice(0, $columnCount) as column, index}
-			<button
-				type="button"
-				role="tab"
-				aria-selected={activeMobileColumn === index}
-				class:active={activeMobileColumn === index}
-				on:click={() => (activeMobileColumn = index)}
-			>
-				{column.model || `Column ${index + 1}`}
-			</button>
+		{#each $turns as turn (turn.id)}
+			<div class="turn">
+				<div class="user-message">
+					<div class="bubble user">{turn.userMessage}</div>
+				</div>
+				<ModelComparison responses={turn.responses} />
+			</div>
 		{/each}
 	</div>
-{/if}
+</div>
 
 {#if requestError}
 	<p class="request-error">{requestError}</p>
@@ -279,81 +257,64 @@
 	</div>
 {/if}
 
-{#if $columns.every((column) => column.messages.length === 0)}
-	<section class="card empty-state">
-		<p>Start a new chat to get going.</p>
-	</section>
-{/if}
-
-<section class="chat-grid" style={`--col-count:${$columnCount};`}>
-	{#each visibleColumns as column, index}
-		<ChatColumn
-			title={`Column ${index + 1}`}
-			model={column.model}
-			roleId={column.roleId}
-			modelOptions={modelOptions}
-			roleOptions={$roles}
-			messages={column.messages}
-			isStreaming={column.isStreaming}
-			error={columnErrors[index] ?? null}
-			on:modelChange={(event) => updateColumnModel(index, event.detail.model)}
-			on:roleChange={(event) => updateColumnRole(index, event.detail.roleId)}
-		/>
-	{/each}
-</section>
-
 <section class="input-row">
+	<div class="global-selector">
+		<ColumnSelector />
+	</div>
 	<ChatInput disabled={isAnyStreaming} on:send={handleSend} on:upload={handleUpload} />
 </section>
 
 <style>
-	.chat-topbar {
+
+
+	.chat-feed-container {
 		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 12px;
-		margin-bottom: 12px;
+		flex-direction: column;
+		min-height: calc(100vh - 120px);
 	}
 
-	.chat-topbar h1 {
-		margin: 0;
-		font-size: 1.1rem;
+	.unified-feed {
+		width: 100%;
+		max-width: 800px;
+		margin: 0 auto;
+		display: flex;
+		flex-direction: column;
+		gap: 24px;
+		padding: 24px 0;
+		flex: 1;
 	}
 
-	.chat-topbar p {
-		margin: 4px 0 0;
-		color: var(--text-secondary);
+	.turn {
+		display: flex;
+		flex-direction: column;
+		gap: 16px;
+	}
+
+	.user-message {
+		display: flex;
+		justify-content: flex-end;
+		width: 100%;
+	}
+
+	.bubble {
+		max-width: 85%;
+		border-radius: 16px;
+		padding: 12px 18px;
+		line-height: 1.5;
+		white-space: pre-wrap;
+	}
+
+	.bubble.user {
+		background: color-mix(in oklab, var(--accent) 15%, transparent);
+		color: var(--text-primary);
+		border-bottom-right-radius: 4px;
 	}
 
 	.request-error {
 		color: #ef4444;
-		margin: 0 0 10px;
-	}
-
-	.chat-grid {
-		display: grid;
-		grid-template-columns: repeat(var(--col-count), minmax(0, 1fr));
-		gap: 12px;
-		margin-bottom: 12px;
-	}
-
-	.mobile-tabs {
-		display: none;
-		gap: 8px;
-		margin-bottom: 12px;
-	}
-
-	.mobile-tabs button {
-		border: 1px solid var(--border);
-		border-radius: 10px;
-		background: transparent;
-		padding: 10px 12px;
-		cursor: pointer;
-	}
-
-	.mobile-tabs button.active {
-		border-color: var(--accent);
-		background: color-mix(in oklab, var(--accent) 16%, transparent);
+		margin: 0 auto 10px auto;
+		max-width: 800px;
+		text-align: center;
 	}
 
 	.toast {
@@ -379,26 +340,25 @@
 		cursor: pointer;
 	}
 
-	.empty-state p {
-		margin: 0;
-		color: var(--text-secondary);
-	}
-
 	.input-row {
 		position: sticky;
 		bottom: 0;
-		padding-top: 4px;
-		background: linear-gradient(180deg, transparent 0%, var(--bg-primary) 18%);
+		padding-top: 24px;
+		z-index: 20;
+		background: linear-gradient(180deg, transparent 0%, var(--bg-primary) 30%);
 	}
 
-	@media (max-width: 767px) {
-		.mobile-tabs {
-			display: grid;
-			grid-template-columns: repeat(3, minmax(0, 1fr));
-		}
+	.empty-state {
+		text-align: center;
+		padding: 40px;
+		color: var(--text-secondary);
+		border-radius: 12px;
+	}
 
-		.chat-grid {
-			grid-template-columns: 1fr;
-		}
+	.global-selector {
+		max-width: 800px;
+		margin: 0 auto 12px auto;
+		display: flex;
+		justify-content: flex-end;
 	}
 </style>

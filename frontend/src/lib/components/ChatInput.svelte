@@ -70,15 +70,17 @@
 
 <style>
 	.input-wrap {
-		position: sticky;
-		bottom: 0;
+		position: relative;
 		display: grid;
 		grid-template-columns: auto 1fr auto;
 		gap: 10px;
-		padding: 12px;
-		border: 1px solid var(--border);
-		border-radius: 14px;
+		padding: 8px 12px;
+		border: none;
+		border-radius: 16px;
 		background: var(--bg-surface);
+		box-shadow: 0 8px 32px rgba(0, 0, 0, 0.15);
+		margin: 0 auto 24px auto;
+		max-width: 800px;
 	}
 
 	textarea {
@@ -86,9 +88,13 @@
 		max-height: 200px;
 		min-height: 42px;
 		padding: 10px 12px;
-		border: 1px solid var(--border);
+		border: none;
 		border-radius: 10px;
 		background: transparent;
+	}
+
+	textarea:focus {
+		outline: none;
 	}
 
 	button {

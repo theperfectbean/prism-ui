@@ -84,9 +84,9 @@ async function request<T>(url: string, options?: RequestInit): Promise<T> {
 	return (await response.json()) as T;
 }
 
-export async function fetchModels(): Promise<ModelInfo[]> {
-	const payload = await request<{ data: ModelInfo[] }>('/api/models');
-	return payload.data ?? [];
+export async function fetchModels(): Promise<string[]> {
+	const payload = await request<{ data: Array<{ id: string }> }>('/api/models');
+	return payload.data?.map((m: any) => m.id) ?? [];
 }
 
 export async function fetchConversations(): Promise<Conversation[]> {

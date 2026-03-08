@@ -3,7 +3,6 @@
 	import type { ChatMessage, Role } from '$lib/api';
 	import SkeletonLoader from '$lib/components/SkeletonLoader.svelte';
 
-	export let title = 'Column';
 	export let model = '';
 	export let roleId: string | null = null;
 	export let modelOptions: string[] = [];
@@ -46,9 +45,8 @@
 	}
 </script>
 
-<section class="column card">
+<section class="column">
 	<header class="column-header">
-		<div class="column-title">{title}</div>
 		<div class="selectors">
 			<select value={model} on:change={updateModel}>
 				{#each modelOptions as option}
@@ -61,6 +59,7 @@
 					<option value={role.id}>{role.name}</option>
 				{/each}
 			</select>
+			<slot name="actions"></slot>
 		</div>
 	</header>
 
@@ -90,30 +89,34 @@
 		min-height: 520px;
 		padding: 0;
 		overflow: hidden;
+		background: var(--bg-primary);
+		border-right: 1px solid color-mix(in oklab, var(--border) 50%, transparent);
+	}
+
+	.column:last-child {
+		border-right: none;
 	}
 
 	.column-header {
 		position: sticky;
 		top: 0;
-		z-index: 1;
+		z-index: 10;
 		display: flex;
 		justify-content: space-between;
 		align-items: center;
 		gap: 10px;
-		padding: 12px;
-		border-bottom: 1px solid var(--border);
-		background: var(--bg-surface);
-	}
-
-	.column-title {
-		font-size: 0.85rem;
-		text-transform: uppercase;
-		color: var(--text-secondary);
+		padding: 8px 12px;
+		border-bottom: 1px solid color-mix(in oklab, var(--border) 50%, transparent);
+		background: color-mix(in oklab, var(--bg-primary) 80%, transparent);
+		backdrop-filter: blur(8px);
+		-webkit-backdrop-filter: blur(8px);
 	}
 
 	.selectors {
 		display: flex;
 		gap: 8px;
+		align-items: center;
+		flex-wrap: wrap;
 	}
 
 	select {
@@ -137,14 +140,14 @@
 	}
 
 	.bubble {
-		border: 1px solid var(--border);
+		border: none;
 		border-radius: 10px;
-		padding: 10px;
-		background: color-mix(in oklab, var(--bg-secondary) 40%, transparent);
+		padding: 10px 14px;
+		background: var(--bg-surface);
 	}
 
 	.bubble.user {
-		background: color-mix(in oklab, var(--accent) 20%, transparent);
+		background: color-mix(in oklab, var(--accent) 15%, transparent);
 	}
 
 	.label {

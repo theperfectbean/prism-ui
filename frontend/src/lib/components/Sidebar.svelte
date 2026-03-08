@@ -235,9 +235,6 @@
 
 	<div class="sidebar-header">
 		<strong>Prism</strong>
-		<button type="button" class="sidebar-toggle" on:click={toggleSidebar}>
-			{$sidebarOpen ? 'Hide' : 'Show'}
-		</button>
 	</div>
 
 	<div class="sidebar-actions">
