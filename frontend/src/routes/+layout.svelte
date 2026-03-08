@@ -6,6 +6,7 @@
 	import { availableModels } from '$lib/stores/models';
 	import { roles } from '$lib/stores/roles';
 	import { sidebarOpen } from '$lib/stores/sidebar';
+	import Sidebar from '$lib/components/Sidebar.svelte';
 
 	onMount(async () => {
 		try {
@@ -33,17 +34,7 @@
 
 <div class="app-shell">
 	<aside class="sidebar-slot" class:collapsed={!$sidebarOpen}>
-		<div class="card" style="margin: 16px; position: sticky; top: 16px;">
-			<div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
-				<strong>Prism</strong>
-				<button type="button" on:click={() => sidebarOpen.update((value) => !value)}>
-					{$sidebarOpen ? 'Hide' : 'Show'}
-				</button>
-			</div>
-			<p style="margin: 12px 0 0; color: var(--text-secondary); font-size: 0.9rem;">
-				Sidebar and navigation components are added in the next phase.
-			</p>
-		</div>
+		<Sidebar />
 	</aside>
 	<main class="main-slot">
 		<slot />
