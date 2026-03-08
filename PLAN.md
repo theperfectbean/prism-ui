@@ -1015,10 +1015,10 @@ Open `http://localhost:3000` from a Chromebook Plus browser and run through the 
 Each phase should be fully implemented and verified before proceeding to the next:
 
 ```
-Phase 0  →  Phase 1  →  Phase 2  →  Phase 3  →  Phase 4  →  Phase 5  →  Phase 6  →  Phase 7  →  Phase 8  →  Phase 9  →  Phase 10
-  ↑            ↑            ↑            ↑            ↑            ↑            ↑            ↑            ↑            ↑            ↑
-Docker     Backend      Streaming     RAG        Frontend     Sidebar     Chat UI      Roles       Docs       Polish      Deploy
-Scaffold   Foundation   Gateway       Pipeline   Shell        Component   Columns      Builder     Manager    & A11y      Production
+Phase 0  →  Phase 1  →  Phase 2  →  Phase 3  →  Phase 4  →  Phase 5  →  Phase 6  →  Phase 7  →  Phase 8  →  Phase 9  →  Phase 10 →  Phase 11
+  ↑            ↑            ↑            ↑            ↑            ↑            ↑            ↑            ↑            ↑            ↑            ↑
+Docker     Backend      Streaming     RAG        Frontend     Sidebar     Chat UI      Roles       Docs       Polish      Deploy      Conversation
+Scaffold   Foundation   Gateway       Pipeline   Shell        Component   Columns      Builder     Manager    & A11y      Production  Completion
 ```
 
 Each phase produces a verifiable checkpoint. Agents should run the verification commands listed at the end of each phase before proceeding.
@@ -1056,7 +1056,7 @@ The agent must execute these Git commands via the integrated terminal silently. 
 
 ---
 
-## Completed Work So Far (Phase 0 → Phase 8)
+## Completed Work So Far (Phase 0 → Phase 11)
 
 This section tracks implementation status and verification outcomes completed in the repository.
 
@@ -1074,13 +1074,14 @@ This section tracks implementation status and verification outcomes completed in
 | Phase 7 | ✅ Complete | `0ab5122`, `a667a97` | Dynamic Role Builder + Role List UI and full backend role CRUD endpoints implemented. |
 | Phase 8 | ✅ Complete | `e8681f8` | Document Manager UI added (upload, drag/drop, URL ingest, list, delete) and wired into sidebar. |
 | Phase 9 | ✅ Complete | `823e3a9` | Responsive polish shipped: mobile tab mode, toast + retry errors, theme persistence, empty states, and accessibility refinements. |
-| Phase 10 | ✅ Complete | `cd317d0` | Deployment finalized with production compose tuning, development override, and root Makefile workflows. |
+| Phase 10 | ✅ Complete | `cd317d0`, `8e65441` | Deployment finalized with production compose tuning, development override, Makefile workflows, and updated completion reporting. |
+| Phase 11 | ✅ Complete | `b8f543f`, `f6266a0` | Conversation lifecycle completed: backend conversation CRUD endpoints, streamed `conversation_id`, and frontend hydration when switching conversations. |
 
 ### Current System State
 
 - Backend, gateway streaming, role CRUD, and document ingestion flows are implemented and build successfully.
 - Conversation CRUD API routes are fully implemented (`GET/POST /api/conversations`, `GET/DELETE /api/conversations/{id}`), replacing prior placeholders.
-- Frontend supports sidebar navigation, multi-column chat, role management, document management modals, mobile tab mode, and theme persistence.
+- Frontend supports sidebar navigation, multi-column chat, role management, document management modals, mobile tab mode, theme persistence, and conversation history hydration on selection.
 - Build verification has been executed after each completed frontend/backend phase.
 
 ### Known Runtime Constraints (Environment-Specific)
