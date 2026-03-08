@@ -2,11 +2,11 @@
 	import ChatColumn from '$lib/components/ChatColumn.svelte';
 	import ChatInput from '$lib/components/ChatInput.svelte';
 	import ColumnSelector from '$lib/components/ColumnSelector.svelte';
-	import { streamChat, uploadDocument } from '$lib/api';
+	import { fetchConversation, streamChat, uploadDocument } from '$lib/api';
 	import { activeRole, roles } from '$lib/stores/roles';
 	import { availableModels } from '$lib/stores/models';
 	import { activeConversation, columnCount, columns } from '$lib/stores/chat';
-	import type { ChatMessage, StreamEvent } from '$lib/api';
+	import type { ChatMessage, ConversationMessage, StreamEvent } from '$lib/api';
  	import { onMount } from 'svelte';
 
 	let requestError = '';
@@ -16,12 +16,17 @@
 	let activeMobileColumn = 0;
 	let lastSentText = '';
 	let toastTimer: ReturnType<typeof setTimeout> | null = null;
+	let loadingConversationId: string | null = null;
 
 	$: modelOptions = $availableModels.map((model) => model.id);
 	$: visibleColumns = mobileMode ? $columns.slice(activeMobileColumn, activeMobileColumn + 1) : $columns.slice(0, $columnCount);
 	$: isAnyStreaming = visibleColumns.some((column) => column.isStreaming);
 	$: if (mobileMode && activeMobileColumn >= $columnCount) {
 		activeMobileColumn = 0;
+	}
+
+	$: if ($activeConversation && $activeConversation !== loadingConversationId) {
+		void hydrateConversation($activeConversation);
 	}
 
 	onMount(() => {
@@ -189,6 +194,53 @@
 	async function retryLastMessage() {
 		if (!lastSentText) return;
 		await handleSend(new CustomEvent('send', { detail: { text: lastSentText } }));
+	}
+
+	async function hydrateConversation(conversationId: string) {
+		loadingConversationId = conversationId;
+		requestError = '';
+		columnErrors = Array.from({ length: $columnCount }, () => '');
+
+		try {
+			const detail = await fetchConversation(conversationId);
+			applyConversationMessages(detail.messages);
+		} catch (error) {
+			requestError = error instanceof Error ? error.message : 'Failed to load conversation';
+		} finally {
+			if (loadingConversationId === conversationId) {
+				loadingConversationId = conversationId;
+			}
+		}
+	}
+
+	function applyConversationMessages(messages: ConversationMessage[]) {
+		const nextMessages: ChatMessage[][] = Array.from({ length: $columnCount }, () => []);
+
+		for (const message of messages) {
+			if (message.role === 'user' || message.role === 'system') {
+				for (let index = 0; index < $columnCount; index += 1) {
+					nextMessages[index].push({ role: message.role, content: message.content });
+				}
+				continue;
+			}
+
+			const columnIndex = Number.isInteger(message.column_index) ? message.column_index : 0;
+			if (columnIndex >= 0 && columnIndex < $columnCount) {
+				nextMessages[columnIndex].push({ role: message.role, content: message.content });
+			}
+		}
+
+		columns.update((items) =>
+			items.map((item, index) =>
+				index < $columnCount
+					? {
+							...item,
+							messages: nextMessages[index],
+							isStreaming: false
+					  }
+					: item
+			)
+		);
 	}
 </script>
 
