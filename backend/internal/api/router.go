@@ -61,10 +61,10 @@ func NewRouter(db *sql.DB, liteLLMURL string, liteLLMMasterKey string, ragServic
 	r.Post("/api/chat/stream", s.chatStreamHandler)
 
 	r.Route("/api/roles", func(r chi.Router) {
-		r.Get("/", s.notImplemented("list roles"))
-		r.Post("/", s.notImplemented("create role"))
-		r.Put("/{id}", s.notImplemented("update role"))
-		r.Delete("/{id}", s.notImplemented("delete role"))
+		r.Get("/", s.listRolesHandler)
+		r.Post("/", s.createRoleHandler)
+		r.Put("/{id}", s.updateRoleHandler)
+		r.Delete("/{id}", s.deleteRoleHandler)
 	})
 
 	r.Route("/api/documents", func(r chi.Router) {
