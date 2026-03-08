@@ -14,6 +14,7 @@
 	import { get } from 'svelte/store';
 	import RoleBuilder from '$lib/components/RoleBuilder.svelte';
 	import RoleList from '$lib/components/RoleList.svelte';
+	import DocumentManager from '$lib/components/DocumentManager.svelte';
 
 	type ConversationItem = {
 		id: string;
@@ -38,6 +39,7 @@
 	let roleBusy = false;
 	let roleError = '';
 	let roleDocuments: DocumentSummary[] = [];
+	let documentManagerOpen = false;
 
 	$: grouped = groupConversations($conversations as ConversationItem[]);
 
@@ -147,6 +149,22 @@
 		}
 	}
 
+	function openDocumentManager() {
+		documentManagerOpen = true;
+	}
+
+	function closeDocumentManager() {
+		documentManagerOpen = false;
+	}
+
+	async function refreshRoleDocuments() {
+		try {
+			roleDocuments = await fetchDocuments();
+		} catch {
+			roleDocuments = [];
+		}
+	}
+
 	function closeRoleBuilder() {
 		roleBuilderOpen = false;
 		editingRole = null;
@@ -216,7 +234,7 @@
 		<button type="button" class="new-chat" on:click={handleNewChat} disabled={creatingConversation}>
 			{creatingConversation ? 'Creating...' : 'New Chat'}
 		</button>
-		<button type="button" class="nav-link">Documents</button>
+		<button type="button" class="nav-link" on:click={openDocumentManager}>Documents</button>
 		<button type="button" class="nav-link" on:click={() => openRoleBuilder()}>Create Role</button>
 		<RoleList
 			roles={$roles}
@@ -290,5 +308,11 @@
 		error={roleError}
 		on:close={closeRoleBuilder}
 		on:save={handleSaveRole}
+	/>
+
+	<DocumentManager
+		open={documentManagerOpen}
+		on:close={closeDocumentManager}
+		on:updated={refreshRoleDocuments}
 	/>
 </div>
