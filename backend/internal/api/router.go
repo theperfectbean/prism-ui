@@ -1,0 +1,79 @@
+package api
+
+import (
+	"database/sql"
+	"encoding/json"
+	"net/http"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/go-chi/chi/v5/middleware"
+	"github.com/go-chi/cors"
+)
+
+type Server struct {
+	db         *sql.DB
+	liteLLMURL string
+	httpClient *http.Client
+}
+
+func NewRouter(db *sql.DB, liteLLMURL string) http.Handler {
+	s := &Server{
+		db:         db,
+		liteLLMURL: liteLLMURL,
+		httpClient: &http.Client{Timeout: 20 * time.Second},
+	}
+
+	r := chi.NewRouter()
+	r.Use(middleware.RequestID)
+	r.Use(middleware.RealIP)
+	r.Use(middleware.Logger)
+	r.Use(middleware.Recoverer)
+	r.Use(middleware.Timeout(60 * time.Second))
+	r.Use(cors.Handler(cors.Options{
+		AllowedOrigins:   []string{"http://localhost:5173", "http://localhost:3000"},
+		AllowedMethods:   []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"},
+		AllowedHeaders:   []string{"Accept", "Authorization", "Content-Type", "X-CSRF-Token"},
+		ExposedHeaders:   []string{"Link"},
+		AllowCredentials: true,
+		MaxAge:           300,
+	}))
+
+	r.Get("/api/health", s.healthHandler)
+	r.Get("/api/models", s.modelsHandler)
+
+	r.Route("/api/conversations", func(r chi.Router) {
+		r.Get("/", s.notImplemented("list conversations"))
+		r.Post("/", s.notImplemented("create conversation"))
+		r.Get("/{id}", s.notImplemented("get conversation"))
+		r.Delete("/{id}", s.notImplemented("delete conversation"))
+	})
+
+	r.Post("/api/chat/stream", s.notImplemented("chat stream"))
+
+	r.Route("/api/roles", func(r chi.Router) {
+		r.Get("/", s.notImplemented("list roles"))
+		r.Post("/", s.notImplemented("create role"))
+		r.Put("/{id}", s.notImplemented("update role"))
+		r.Delete("/{id}", s.notImplemented("delete role"))
+	})
+
+	r.Route("/api/documents", func(r chi.Router) {
+		r.Get("/", s.notImplemented("list documents"))
+		r.Post("/upload", s.notImplemented("upload document"))
+		r.Post("/url", s.notImplemented("ingest url"))
+		r.Delete("/{id}", s.notImplemented("delete document"))
+	})
+
+	return r
+}
+
+func (s *Server) healthHandler(w http.ResponseWriter, _ *http.Request) {
+	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+}
+
+func writeJSON(w http.ResponseWriter, status int, body any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(body)
+}
