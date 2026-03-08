@@ -5,8 +5,14 @@ services:
     ports:
       - "6333:6333"
       - "6334:6334"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:6333/healthz"]
+      interval: 15s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
     volumes:
-      - ./qdrant_data:/qdrant/storage
+      - qdrant_data:/qdrant/storage
 
   litellm:
     image: docker.litellm.ai/berriai/litellm:main-latest
@@ -40,8 +46,10 @@ services:
     volumes:
       - prism_data:/data
     depends_on:
-      - qdrant
-      - litellm
+      qdrant:
+        condition: service_healthy
+      litellm:
+        condition: service_started
 
   frontend:
     build:
@@ -52,7 +60,9 @@ services:
     environment:
       - ORIGIN=http://localhost:3000
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
 
 volumes:
+  qdrant_data:
   prism_data:
