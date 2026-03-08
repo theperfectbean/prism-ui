@@ -32,6 +32,21 @@ export type Conversation = {
 	updated_at?: string;
 };
 
+export type ConversationMessage = {
+	id: string;
+	conversation_id: string;
+	column_index: number;
+	role: 'system' | 'user' | 'assistant';
+	content: string;
+	model?: string;
+	created_at?: string;
+};
+
+export type ConversationDetail = {
+	conversation: Conversation;
+	messages: ConversationMessage[];
+};
+
 export type ChatStreamParams = {
 	conversation_id?: string;
 	models: string[];
@@ -81,6 +96,10 @@ export async function fetchConversations(): Promise<Conversation[]> {
 
 export async function createConversation(): Promise<Conversation> {
 	return await request<Conversation>('/api/conversations', { method: 'POST' });
+}
+
+export async function fetchConversation(id: string): Promise<ConversationDetail> {
+	return await request<ConversationDetail>(`/api/conversations/${id}`);
 }
 
 export async function deleteConversation(id: string): Promise<void> {

@@ -102,6 +102,8 @@ func (s *Server) chatStreamHandler(w http.ResponseWriter, r *http.Request) {
 	var outputsMu sync.Mutex
 	var wg sync.WaitGroup
 
+	eventCh <- sseEvent{Column: 0, Model: payload.Models[0], ConversationID: conversationID}
+
 	for index, modelName := range payload.Models {
 		wg.Add(1)
 		go func(column int, model string) {

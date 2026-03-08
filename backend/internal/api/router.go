@@ -52,10 +52,10 @@ func NewRouter(db *sql.DB, liteLLMURL string, liteLLMMasterKey string, ragServic
 	r.Get("/api/models", s.modelsHandler)
 
 	r.Route("/api/conversations", func(r chi.Router) {
-		r.Get("/", s.notImplemented("list conversations"))
-		r.Post("/", s.notImplemented("create conversation"))
-		r.Get("/{id}", s.notImplemented("get conversation"))
-		r.Delete("/{id}", s.notImplemented("delete conversation"))
+		r.Get("/", s.listConversationsHandler)
+		r.Post("/", s.createConversationHandler)
+		r.Get("/{id}", s.getConversationHandler)
+		r.Delete("/{id}", s.deleteConversationHandler)
 	})
 
 	r.Post("/api/chat/stream", s.chatStreamHandler)

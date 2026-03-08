@@ -1079,6 +1079,7 @@ This section tracks implementation status and verification outcomes completed in
 ### Current System State
 
 - Backend, gateway streaming, role CRUD, and document ingestion flows are implemented and build successfully.
+- Conversation CRUD API routes are fully implemented (`GET/POST /api/conversations`, `GET/DELETE /api/conversations/{id}`), replacing prior placeholders.
 - Frontend supports sidebar navigation, multi-column chat, role management, document management modals, mobile tab mode, and theme persistence.
 - Build verification has been executed after each completed frontend/backend phase.
 
