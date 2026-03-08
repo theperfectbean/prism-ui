@@ -1,8 +1,19 @@
 <script lang="ts">
-	import { createConversation } from '$lib/api';
+	import {
+		createConversation,
+		createRole,
+		deleteRole,
+		fetchDocuments,
+		updateRole,
+		type DocumentSummary,
+		type Role
+	} from '$lib/api';
 	import { activeConversation, conversations } from '$lib/stores/chat';
+	import { activeRole, roles } from '$lib/stores/roles';
 	import { sidebarOpen } from '$lib/stores/sidebar';
 	import { get } from 'svelte/store';
+	import RoleBuilder from '$lib/components/RoleBuilder.svelte';
+	import RoleList from '$lib/components/RoleList.svelte';
 
 	type ConversationItem = {
 		id: string;
@@ -22,6 +33,11 @@
 	let touchCurrentX = 0;
 	let touchFromLeftEdge = false;
 	let touchStartedInSidebar = false;
+	let roleBuilderOpen = false;
+	let editingRole: Role | null = null;
+	let roleBusy = false;
+	let roleError = '';
+	let roleDocuments: DocumentSummary[] = [];
 
 	$: grouped = groupConversations($conversations as ConversationItem[]);
 
@@ -119,6 +135,67 @@
 
 		return groups;
 	}
+
+	async function openRoleBuilder(role: Role | null = null) {
+		editingRole = role;
+		roleError = '';
+		roleBuilderOpen = true;
+		try {
+			roleDocuments = await fetchDocuments();
+		} catch {
+			roleDocuments = [];
+		}
+	}
+
+	function closeRoleBuilder() {
+		roleBuilderOpen = false;
+		editingRole = null;
+		roleError = '';
+	}
+
+	async function handleSaveRole(event: CustomEvent<{ id: string | null; name: string; rules: string; default_files: string[] }>) {
+		roleBusy = true;
+		roleError = '';
+		try {
+			if (event.detail.id) {
+				const updated = await updateRole(event.detail.id, {
+					name: event.detail.name,
+					rules: event.detail.rules,
+					default_files: event.detail.default_files
+				});
+				roles.update((items) => items.map((role) => (role.id === updated.id ? updated : role)));
+			} else {
+				const created = await createRole({
+					name: event.detail.name,
+					rules: event.detail.rules,
+					default_files: event.detail.default_files
+				});
+				roles.update((items) => [created, ...items]);
+				activeRole.set(created.id);
+			}
+			closeRoleBuilder();
+		} catch (error) {
+			roleError = error instanceof Error ? error.message : 'Failed to save role';
+		}
+		roleBusy = false;
+	}
+
+	async function handleDeleteRole(role: Role) {
+		const confirmed = confirm(`Delete role "${role.name}"?`);
+		if (!confirmed) {
+			return;
+		}
+
+		try {
+			await deleteRole(role.id);
+			roles.update((items) => items.filter((item) => item.id !== role.id));
+			if (get(activeRole) === role.id) {
+				activeRole.set(null);
+			}
+		} catch {
+			roleError = 'Failed to delete role';
+		}
+	}
 </script>
 
 <svelte:window on:touchstart={onTouchStart} on:touchmove={onTouchMove} on:touchend={onTouchEnd} />
@@ -140,7 +217,15 @@
 			{creatingConversation ? 'Creating...' : 'New Chat'}
 		</button>
 		<button type="button" class="nav-link">Documents</button>
-		<button type="button" class="nav-link">Roles</button>
+		<button type="button" class="nav-link" on:click={() => openRoleBuilder()}>Create Role</button>
+		<RoleList
+			roles={$roles}
+			activeRoleId={$activeRole}
+			on:create={() => openRoleBuilder()}
+			on:edit={(event) => openRoleBuilder(event.detail.role)}
+			on:select={(event) => activeRole.set(event.detail.roleId)}
+			on:delete={(event) => handleDeleteRole(event.detail.role)}
+		/>
 	</div>
 
 	<div class="history-list">
@@ -196,4 +281,14 @@
 			<p class="empty-history">Start a chat to see your history.</p>
 		{/if}
 	</div>
+
+	<RoleBuilder
+		open={roleBuilderOpen}
+		role={editingRole}
+		documents={roleDocuments}
+		busy={roleBusy}
+		error={roleError}
+		on:close={closeRoleBuilder}
+		on:save={handleSaveRole}
+	/>
 </div>
