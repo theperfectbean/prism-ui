@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/gary/prism-ui/backend/internal/gateway"
+	"github.com/gary/prism-ui/backend/internal/rag"
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/go-chi/cors"
@@ -18,9 +19,10 @@ type Server struct {
 	liteLLMMasterKey string
 	httpClient *http.Client
 	gatewayClient *gateway.Client
+	ragService *rag.Service
 }
 
-func NewRouter(db *sql.DB, liteLLMURL string, liteLLMMasterKey string) http.Handler {
+func NewRouter(db *sql.DB, liteLLMURL string, liteLLMMasterKey string, ragService *rag.Service) http.Handler {
 	defaultHTTPClient := &http.Client{Timeout: 20 * time.Second}
 	s := &Server{
 		db:         db,
@@ -28,6 +30,7 @@ func NewRouter(db *sql.DB, liteLLMURL string, liteLLMMasterKey string) http.Hand
 		liteLLMMasterKey: liteLLMMasterKey,
 		httpClient: defaultHTTPClient,
 		gatewayClient: gateway.NewClient(liteLLMURL, liteLLMMasterKey, &http.Client{}),
+		ragService: ragService,
 	}
 
 	r := chi.NewRouter()
@@ -65,10 +68,10 @@ func NewRouter(db *sql.DB, liteLLMURL string, liteLLMMasterKey string) http.Hand
 	})
 
 	r.Route("/api/documents", func(r chi.Router) {
-		r.Get("/", s.notImplemented("list documents"))
-		r.Post("/upload", s.notImplemented("upload document"))
-		r.Post("/url", s.notImplemented("ingest url"))
-		r.Delete("/{id}", s.notImplemented("delete document"))
+		r.Get("/", s.listDocumentsHandler)
+		r.Post("/upload", s.uploadDocumentHandler)
+		r.Post("/url", s.ingestURLHandler)
+		r.Delete("/{id}", s.deleteDocumentHandler)
 	})
 
 	return r

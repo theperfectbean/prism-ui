@@ -1,20 +1,32 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"log"
 	"net/http"
 	"os"
+	"strconv"
 
 	"github.com/gary/prism-ui/backend/internal/api"
 	"github.com/gary/prism-ui/backend/internal/models"
+	"github.com/gary/prism-ui/backend/internal/rag"
 )
 
 func main() {
 	dbPath := getEnv("DB_PATH", "/data/prism.db")
 	liteLLMURL := getEnv("LITELLM_URL", "http://localhost:4000")
 	liteLLMMasterKey := getEnv("LITELLM_MASTER_KEY", "")
+	qdrantHost := getEnv("QDRANT_HOST", "localhost")
+	qdrantPort := getEnv("QDRANT_PORT", "6334")
+	qdrantCollection := getEnv("QDRANT_COLLECTION", "prism_docs")
+	embeddingModel := getEnv("EMBEDDING_MODEL", "text-embedding-3-small")
 	listenAddr := getEnv("LISTEN_ADDR", ":8080")
+
+	qdrantPortNum, err := strconv.Atoi(qdrantPort)
+	if err != nil {
+		log.Fatalf("invalid QDRANT_PORT: %v", err)
+	}
 
 	db, err := models.OpenAndMigrate(dbPath)
 	if err != nil {
@@ -22,7 +34,20 @@ func main() {
 	}
 	defer closeDB(db)
 
-	router := api.NewRouter(db, liteLLMURL, liteLLMMasterKey)
+	ragService, err := rag.NewService(context.Background(), rag.Config{
+		QdrantHost:      qdrantHost,
+		QdrantPort:      qdrantPortNum,
+		CollectionName:  qdrantCollection,
+		EmbeddingModel:  embeddingModel,
+		LiteLLMURL:      liteLLMURL,
+		LiteLLMMasterKey: liteLLMMasterKey,
+		DB:              db,
+	})
+	if err != nil {
+		log.Fatalf("failed to initialize rag service: %v", err)
+	}
+
+	router := api.NewRouter(db, liteLLMURL, liteLLMMasterKey, ragService)
 
 	server := &http.Server{
 		Addr:    listenAddr,

@@ -7,11 +7,13 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"sort"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/gary/prism-ui/backend/internal/gateway"
+	"github.com/gary/prism-ui/backend/internal/rag"
 )
 
 type chatStreamRequest struct {
@@ -57,14 +59,31 @@ func (s *Server) chatStreamHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	finalMessages := append([]gateway.Message{}, payload.Messages...)
+	var roleDefaultFiles []string
 	if payload.RoleID != "" {
-		roleRules, err := s.loadRoleRules(r.Context(), payload.RoleID)
+		roleRules, defaultFiles, err := s.loadRoleContext(r.Context(), payload.RoleID)
 		if err != nil {
 			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid role_id"})
 			return
 		}
+		roleDefaultFiles = defaultFiles
 		if roleRules != "" {
 			finalMessages = append([]gateway.Message{{Role: "system", Content: roleRules}}, finalMessages...)
+		}
+	}
+
+	if s.ragService != nil {
+		queryText := latestUserMessage(payload.Messages)
+		retrievedChunks, err := s.ragService.SearchChunks(r.Context(), queryText, 5)
+		if err == nil && len(roleDefaultFiles) > 0 {
+			defaultFileChunks, defaultErr := s.ragService.FetchChunksForDocuments(r.Context(), roleDefaultFiles, 2)
+			if defaultErr == nil {
+				retrievedChunks = append(retrievedChunks, defaultFileChunks...)
+			}
+		}
+		contextBlock := rag.BuildContextBlock(retrievedChunks)
+		if contextBlock != "" {
+			finalMessages = prependSystemContext(finalMessages, contextBlock)
 		}
 	}
 
@@ -196,16 +215,22 @@ func (s *Server) ensureConversation(ctx context.Context, conversationID string, 
 	return err
 }
 
-func (s *Server) loadRoleRules(ctx context.Context, roleID string) (string, error) {
+func (s *Server) loadRoleContext(ctx context.Context, roleID string) (string, []string, error) {
 	var rules string
-	err := s.db.QueryRowContext(ctx, `SELECT rules FROM roles WHERE id = ?`, roleID).Scan(&rules)
+	var defaultFilesRaw string
+	err := s.db.QueryRowContext(ctx, `SELECT rules, default_files FROM roles WHERE id = ?`, roleID).Scan(&rules, &defaultFilesRaw)
 	if err != nil {
 		if err == sql.ErrNoRows {
-			return "", fmt.Errorf("role not found")
+			return "", nil, fmt.Errorf("role not found")
 		}
-		return "", err
+		return "", nil, err
 	}
-	return rules, nil
+
+	defaultFiles := make([]string, 0)
+	if strings.TrimSpace(defaultFilesRaw) != "" {
+		_ = json.Unmarshal([]byte(defaultFilesRaw), &defaultFiles)
+	}
+	return rules, defaultFiles, nil
 }
 
 func (s *Server) persistTurn(ctx context.Context, conversationID string, messages []gateway.Message, models []string, outputs []string) error {
@@ -267,4 +292,32 @@ func truncateString(value string, max int) string {
 		return value
 	}
 	return value[:max]
+}
+
+func latestUserMessage(messages []gateway.Message) string {
+	for idx := len(messages) - 1; idx >= 0; idx-- {
+		if messages[idx].Role == "user" {
+			return strings.TrimSpace(messages[idx].Content)
+		}
+	}
+	return ""
+}
+
+func prependSystemContext(messages []gateway.Message, contextBlock string) []gateway.Message {
+	systemMessages := make([]gateway.Message, 0)
+	nonSystemMessages := make([]gateway.Message, 0)
+	for _, message := range messages {
+		if message.Role == "system" {
+			systemMessages = append(systemMessages, message)
+			continue
+		}
+		nonSystemMessages = append(nonSystemMessages, message)
+	}
+
+	sort.SliceStable(systemMessages, func(i, j int) bool {
+		return i < j
+	})
+
+	systemMessages = append(systemMessages, gateway.Message{Role: "system", Content: contextBlock})
+	return append(systemMessages, nonSystemMessages...)
 }
