@@ -34,11 +34,19 @@
 	<div class="selectors-row">
 		{#each $activeModels.slice(0, $maxModels) as activeModel, i}
 			<div class="selector-group">
-				<select value={activeModel.model} on:change={(e) => updateModel(i, e.currentTarget.value)}>
+				<input
+					type="text"
+					list={`models-${i}`}
+					value={activeModel.model}
+					on:input={(e) => updateModel(i, e.currentTarget.value)}
+					placeholder="Enter model string..."
+					class="model-input"
+				/>
+				<datalist id={`models-${i}`}>
 					{#each modelOptions as option}
 						<option value={option}>{option}</option>
 					{/each}
-				</select>
+				</datalist>
 				<select value={activeModel.roleId ?? ''} on:change={(e) => updateRole(i, e.currentTarget.value === '' ? null : e.currentTarget.value)}>
 					<option value="">Default Role</option>
 					{#each $roles as role}
@@ -69,18 +77,17 @@
 	}
 
 	.selectors-row {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.75rem;
-		align-items: center;
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+		gap: 1rem;
+		width: 100%;
 	}
 
 	.selector-group {
 		display: flex;
+		gap: 0.5rem;
 		align-items: center;
-		gap: 8px;
-		flex: 1;
-		min-width: 200px;
+		width: 100%;
 	}
 
 	.label {
@@ -90,19 +97,21 @@
 		white-space: nowrap;
 	}
 
-	select {
+	select,
+	.model-input {
 		border: 1px solid var(--border);
 		border-radius: 8px;
 		padding: 6px 8px;
 		background: transparent;
 		font-size: 0.9rem;
 		color: var(--text-primary);
-		flex: 1;
-		min-width: 140px;
+		flex: 1 1 50%;
+		min-width: 0;
 		text-overflow: ellipsis;
 	}
 
-	select:focus {
+	select:focus,
+	.model-input:focus {
 		outline: none;
 		border-color: var(--accent);
 	}
