@@ -1,5 +1,6 @@
 FROM node:22-alpine AS builder
 
+USER root
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci
@@ -9,12 +10,13 @@ RUN npm run build
 
 FROM node:22-alpine
 
-RUN adduser -D -u 10001 prism
+USER root
+RUN adduser -D -u 10001 prism || true
 WORKDIR /app
 
-COPY --from=builder /app/build ./build
-COPY --from=builder /app/package.json ./package.json
-COPY --from=builder /app/node_modules ./node_modules
+COPY --from=builder --chown=prism:prism /app/build ./build
+COPY --from=builder --chown=prism:prism /app/package.json ./package.json
+COPY --from=builder --chown=prism:prism /app/node_modules ./node_modules
 
 USER prism
 EXPOSE 3000
