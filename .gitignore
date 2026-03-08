@@ -1,0 +1,24 @@
+# Environment
+.env
+.env.*
+
+# Node / SvelteKit
+frontend/node_modules/
+frontend/.svelte-kit/
+frontend/build/
+frontend/.vite/
+
+# Go
+backend/bin/
+backend/dist/
+*.test
+
+# Runtime data
+qdrant_data/
+*.db
+*.sqlite
+*.sqlite3
+
+# Editor / OS
+.DS_Store
+.vscode/settings.json
