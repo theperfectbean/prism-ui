@@ -174,7 +174,7 @@
 				{#if loading}
 					<p class="muted">Loading files...</p>
 				{:else if documents.length === 0}
-					<p class="muted">No files uploaded yet.</p>
+					<p class="muted">Upload files to give your assistants more context.</p>
 				{:else}
 					{#each documents as doc}
 						<div class="doc-card">

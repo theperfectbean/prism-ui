@@ -9,6 +9,19 @@
 	import Sidebar from '$lib/components/Sidebar.svelte';
 
 	onMount(async () => {
+		const storedTheme = localStorage.getItem('theme');
+		if (storedTheme === 'light' || storedTheme === 'dark') {
+			document.documentElement.setAttribute('data-theme', storedTheme);
+		} else if (window.matchMedia('(prefers-color-scheme: light)').matches) {
+			document.documentElement.setAttribute('data-theme', 'light');
+		} else {
+			document.documentElement.setAttribute('data-theme', 'dark');
+		}
+
+		if (window.innerWidth < 768) {
+			sidebarOpen.set(false);
+		}
+
 		try {
 			const models = await fetchModels();
 			availableModels.set(models);
@@ -32,11 +45,13 @@
 	});
 </script>
 
+<a class="skip-link" href="#main-content">Skip to content</a>
+
 <div class="app-shell">
-	<aside class="sidebar-slot" class:collapsed={!$sidebarOpen}>
+	<aside class="sidebar-slot" class:collapsed={!$sidebarOpen} aria-label="Sidebar">
 		<Sidebar />
 	</aside>
-	<main class="main-slot">
+	<main id="main-content" class="main-slot" tabindex="-1">
 		<slot />
 	</main>
 </div>

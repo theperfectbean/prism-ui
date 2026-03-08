@@ -64,12 +64,12 @@
 		</div>
 	</header>
 
-	<div class="messages" bind:this={scrollerEl} on:scroll={onScroll}>
+	<div class="messages" bind:this={scrollerEl} on:scroll={onScroll} aria-live={isStreaming ? 'polite' : undefined}>
 		{#if messages.length === 0}
 			<p class="empty">Start the conversation.</p>
 		{/if}
 		{#each messages as message}
-			<article class="bubble" class:user={message.role === 'user'}>
+			<article class="bubble" class:user={message.role === 'user'} aria-label={`${message.role} message`}>
 				<div class="label">{message.role}</div>
 				<div class="content">{message.content}</div>
 			</article>

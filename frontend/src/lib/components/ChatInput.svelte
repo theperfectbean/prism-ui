@@ -10,11 +10,17 @@
 	let text = '';
 	let textareaEl: HTMLTextAreaElement;
 	let fileInputEl: HTMLInputElement;
+	let resizeFrame = 0;
 
 	function autoresize() {
 		if (!textareaEl) return;
-		textareaEl.style.height = '0px';
-		textareaEl.style.height = `${Math.min(textareaEl.scrollHeight, 200)}px`;
+		if (resizeFrame) {
+			cancelAnimationFrame(resizeFrame);
+		}
+		resizeFrame = requestAnimationFrame(() => {
+			textareaEl.style.height = '0px';
+			textareaEl.style.height = `${Math.min(textareaEl.scrollHeight, 200)}px`;
+		});
 	}
 
 	function submit() {

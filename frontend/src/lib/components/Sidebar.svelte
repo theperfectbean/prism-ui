@@ -40,8 +40,12 @@
 	let roleError = '';
 	let roleDocuments: DocumentSummary[] = [];
 	let documentManagerOpen = false;
+	let theme: 'dark' | 'light' = 'dark';
 
 	$: grouped = groupConversations($conversations as ConversationItem[]);
+	$: if (typeof document !== 'undefined') {
+		theme = (document.documentElement.getAttribute('data-theme') as 'dark' | 'light') || 'dark';
+	}
 
 	async function handleNewChat() {
 		if (creatingConversation) {
@@ -214,6 +218,12 @@
 			roleError = 'Failed to delete role';
 		}
 	}
+
+	function toggleTheme() {
+		theme = theme === 'dark' ? 'light' : 'dark';
+		document.documentElement.setAttribute('data-theme', theme);
+		localStorage.setItem('theme', theme);
+	}
 </script>
 
 <svelte:window on:touchstart={onTouchStart} on:touchmove={onTouchMove} on:touchend={onTouchEnd} />
@@ -244,6 +254,9 @@
 			on:select={(event) => activeRole.set(event.detail.roleId)}
 			on:delete={(event) => handleDeleteRole(event.detail.role)}
 		/>
+		{#if $roles.length === 0}
+			<p class="empty-history">Create an assistant to customize how the AI responds.</p>
+		{/if}
 	</div>
 
 	<div class="history-list">
@@ -315,4 +328,11 @@
 		on:close={closeDocumentManager}
 		on:updated={refreshRoleDocuments}
 	/>
+
+	<div class="sidebar-footer">
+		<span>{theme === 'dark' ? 'Dark' : 'Light'} mode</span>
+		<button type="button" class="sidebar-toggle" on:click={toggleTheme}>
+			Switch
+		</button>
+	</div>
 </div>

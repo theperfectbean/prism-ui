@@ -42,6 +42,34 @@ select {
 	color: inherit;
 }
 
+button,
+input,
+select,
+textarea,
+.history-item,
+.nav-link,
+.new-chat,
+.sidebar-edge-toggle {
+	min-height: 44px;
+}
+
+.skip-link {
+	position: absolute;
+	left: 12px;
+	top: -48px;
+	padding: 10px 12px;
+	border-radius: 8px;
+	background: var(--bg-surface);
+	border: 1px solid var(--border);
+	color: var(--text-primary);
+	z-index: 100;
+	text-decoration: none;
+}
+
+.skip-link:focus {
+	top: 12px;
+}
+
 .app-shell {
 	display: flex;
 	min-height: 100vh;
@@ -87,8 +115,8 @@ select {
 	position: absolute;
 	top: 14px;
 	right: -18px;
-	width: 36px;
-	height: 36px;
+	width: 44px;
+	height: 44px;
 	border-radius: 999px;
 	border: 1px solid var(--border);
 	background: var(--bg-surface);
@@ -185,4 +213,30 @@ select {
 	margin: 4px 6px;
 	color: var(--text-secondary);
 	font-size: 0.9rem;
+}
+
+.sidebar-footer {
+	margin-top: auto;
+	padding: 12px 16px;
+	border-top: 1px solid var(--border);
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 8px;
+}
+
+@media (max-width: 1024px) {
+	.main-slot {
+		padding: 14px;
+	}
+}
+
+@media (max-width: 768px) {
+	.app-shell {
+		min-height: 100dvh;
+	}
+
+	.main-slot {
+		padding: 10px;
+	}
 }

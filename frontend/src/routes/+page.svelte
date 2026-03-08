@@ -7,13 +7,32 @@
 	import { availableModels } from '$lib/stores/models';
 	import { activeConversation, columnCount, columns } from '$lib/stores/chat';
 	import type { ChatMessage, StreamEvent } from '$lib/api';
+ 	import { onMount } from 'svelte';
 
 	let requestError = '';
 	let columnErrors: string[] = [];
+	let toastMessage = '';
+	let mobileMode = false;
+	let activeMobileColumn = 0;
+	let lastSentText = '';
+	let toastTimer: ReturnType<typeof setTimeout> | null = null;
 
 	$: modelOptions = $availableModels.map((model) => model.id);
-	$: visibleColumns = $columns.slice(0, $columnCount);
+	$: visibleColumns = mobileMode ? $columns.slice(activeMobileColumn, activeMobileColumn + 1) : $columns.slice(0, $columnCount);
 	$: isAnyStreaming = visibleColumns.some((column) => column.isStreaming);
+	$: if (mobileMode && activeMobileColumn >= $columnCount) {
+		activeMobileColumn = 0;
+	}
+
+	onMount(() => {
+		const media = window.matchMedia('(max-width: 767px)');
+		const apply = () => {
+			mobileMode = media.matches;
+		};
+		apply();
+		media.addEventListener('change', apply);
+		return () => media.removeEventListener('change', apply);
+	});
 
 	$: {
 		if ($columns.length < $columnCount) {
@@ -62,6 +81,7 @@
 		if (isAnyStreaming) {
 			return;
 		}
+		lastSentText = event.detail.text;
 
 		const message: ChatMessage = {
 			role: 'user',
@@ -100,6 +120,7 @@
 			);
 		} catch (error) {
 			requestError = error instanceof Error ? error.message : 'Failed to stream response';
+			showToast('Network error. Please try again.');
 			columns.update((items) =>
 				items.map((item, index) => (index < $columnCount ? { ...item, isStreaming: false } : item))
 			);
@@ -117,6 +138,7 @@
 
 		if (event.error) {
 			columnErrors[event.column] = event.error;
+			showToast('A model request failed in one column.');
 		}
 
 		columns.update((items) =>
@@ -147,9 +169,26 @@
 		requestError = '';
 		try {
 			await uploadDocument(event.detail.file);
+			showToast('File uploaded. It will be used in future responses.');
 		} catch (error) {
 			requestError = error instanceof Error ? error.message : 'Failed to upload file';
+			showToast('Upload failed. Please try again.');
 		}
+	}
+
+	function showToast(message: string) {
+		toastMessage = message;
+		if (toastTimer) {
+			clearTimeout(toastTimer);
+		}
+		toastTimer = setTimeout(() => {
+			toastMessage = '';
+		}, 5000);
+	}
+
+	async function retryLastMessage() {
+		if (!lastSentText) return;
+		await handleSend(new CustomEvent('send', { detail: { text: lastSentText } }));
 	}
 </script>
 
@@ -161,8 +200,37 @@
 	<ColumnSelector />
 </section>
 
+{#if mobileMode}
+	<div class="mobile-tabs card" role="tablist" aria-label="Model output tabs">
+		{#each $columns.slice(0, $columnCount) as column, index}
+			<button
+				type="button"
+				role="tab"
+				aria-selected={activeMobileColumn === index}
+				class:active={activeMobileColumn === index}
+				on:click={() => (activeMobileColumn = index)}
+			>
+				{column.model || `Column ${index + 1}`}
+			</button>
+		{/each}
+	</div>
+{/if}
+
 {#if requestError}
 	<p class="request-error">{requestError}</p>
+{/if}
+
+{#if toastMessage}
+	<div class="toast" role="status" aria-live="polite">
+		<span>{toastMessage}</span>
+		<button type="button" on:click={retryLastMessage}>Retry</button>
+	</div>
+{/if}
+
+{#if $columns.every((column) => column.messages.length === 0)}
+	<section class="card empty-state">
+		<p>Start a new chat to get going.</p>
+	</section>
 {/if}
 
 <section class="chat-grid" style={`--col-count:${$columnCount};`}>
@@ -217,10 +285,68 @@
 		margin-bottom: 12px;
 	}
 
+	.mobile-tabs {
+		display: none;
+		gap: 8px;
+		margin-bottom: 12px;
+	}
+
+	.mobile-tabs button {
+		border: 1px solid var(--border);
+		border-radius: 10px;
+		background: transparent;
+		padding: 10px 12px;
+		cursor: pointer;
+	}
+
+	.mobile-tabs button.active {
+		border-color: var(--accent);
+		background: color-mix(in oklab, var(--accent) 16%, transparent);
+	}
+
+	.toast {
+		position: fixed;
+		right: 14px;
+		bottom: 16px;
+		z-index: 60;
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		border: 1px solid var(--border);
+		background: var(--bg-surface);
+		padding: 10px 12px;
+		border-radius: 10px;
+		max-width: min(420px, 92vw);
+	}
+
+	.toast button {
+		border: 1px solid var(--border);
+		background: transparent;
+		border-radius: 8px;
+		padding: 6px 10px;
+		cursor: pointer;
+	}
+
+	.empty-state p {
+		margin: 0;
+		color: var(--text-secondary);
+	}
+
 	.input-row {
 		position: sticky;
 		bottom: 0;
 		padding-top: 4px;
 		background: linear-gradient(180deg, transparent 0%, var(--bg-primary) 18%);
+	}
+
+	@media (max-width: 767px) {
+		.mobile-tabs {
+			display: grid;
+			grid-template-columns: repeat(3, minmax(0, 1fr));
+		}
+
+		.chat-grid {
+			grid-template-columns: 1fr;
+		}
 	}
 </style>

@@ -40,6 +40,10 @@
 			</div>
 		</div>
 	{/each}
+
+	{#if roles.length === 0}
+		<p class="preview">No custom assistants yet.</p>
+	{/if}
 </div>
 
 <style>
