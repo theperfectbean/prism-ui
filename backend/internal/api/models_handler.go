@@ -12,6 +12,9 @@ func (s *Server) modelsHandler(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "failed to create request"})
 		return
 	}
+	if s.liteLLMMasterKey != "" {
+		request.Header.Set("Authorization", fmt.Sprintf("Bearer %s", s.liteLLMMasterKey))
+	}
 
 	response, err := s.httpClient.Do(request)
 	if err != nil {

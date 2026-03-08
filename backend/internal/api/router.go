@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/gary/prism-ui/backend/internal/gateway"
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/go-chi/cors"
@@ -14,14 +15,19 @@ import (
 type Server struct {
 	db         *sql.DB
 	liteLLMURL string
+	liteLLMMasterKey string
 	httpClient *http.Client
+	gatewayClient *gateway.Client
 }
 
-func NewRouter(db *sql.DB, liteLLMURL string) http.Handler {
+func NewRouter(db *sql.DB, liteLLMURL string, liteLLMMasterKey string) http.Handler {
+	defaultHTTPClient := &http.Client{Timeout: 20 * time.Second}
 	s := &Server{
 		db:         db,
 		liteLLMURL: liteLLMURL,
-		httpClient: &http.Client{Timeout: 20 * time.Second},
+		liteLLMMasterKey: liteLLMMasterKey,
+		httpClient: defaultHTTPClient,
+		gatewayClient: gateway.NewClient(liteLLMURL, liteLLMMasterKey, &http.Client{}),
 	}
 
 	r := chi.NewRouter()
@@ -49,7 +55,7 @@ func NewRouter(db *sql.DB, liteLLMURL string) http.Handler {
 		r.Delete("/{id}", s.notImplemented("delete conversation"))
 	})
 
-	r.Post("/api/chat/stream", s.notImplemented("chat stream"))
+	r.Post("/api/chat/stream", s.chatStreamHandler)
 
 	r.Route("/api/roles", func(r chi.Router) {
 		r.Get("/", s.notImplemented("list roles"))

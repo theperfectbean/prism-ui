@@ -13,6 +13,7 @@ import (
 func main() {
 	dbPath := getEnv("DB_PATH", "/data/prism.db")
 	liteLLMURL := getEnv("LITELLM_URL", "http://localhost:4000")
+	liteLLMMasterKey := getEnv("LITELLM_MASTER_KEY", "")
 	listenAddr := getEnv("LISTEN_ADDR", ":8080")
 
 	db, err := models.OpenAndMigrate(dbPath)
@@ -21,7 +22,7 @@ func main() {
 	}
 	defer closeDB(db)
 
-	router := api.NewRouter(db, liteLLMURL)
+	router := api.NewRouter(db, liteLLMURL, liteLLMMasterKey)
 
 	server := &http.Server{
 		Addr:    listenAddr,
