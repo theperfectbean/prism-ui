@@ -5,30 +5,18 @@
 	import ModelPicker from './ModelPicker.svelte';
 
 	const dispatch = createEventDispatcher<{
-		send: { text: string; mode: 'web' | 'academic' | 'files' };
+		send: { text: string };
 		upload: { file: File };
 	}>();
 
 	export let disabled = false;
 	let text = '';
-	let mode: 'web' | 'academic' | 'files' = 'web';
+	let useWeb = true;
+	let useFiles = false;
 	let advancedOpen = false;
 	let textareaEl: HTMLTextAreaElement;
 	let fileInputEl: HTMLInputElement;
 	let resizeFrame = 0;
-
-	const modes: Array<{ label: string; value: 'web' | 'academic' | 'files' }> = [
-		{ label: 'Web', value: 'web' },
-		{ label: 'Academic', value: 'academic' },
-		{ label: 'Files', value: 'files' }
-	];
-
-	const starterQueries = [
-		'What are the latest breakthroughs in battery technology?',
-		'Explain current trends in AI safety research.',
-		'What macro factors are moving global markets this week?',
-		'What does recent evidence say about sleep and longevity?'
-	];
 
 	function autoresize() {
 		if (!textareaEl) return;
@@ -44,7 +32,7 @@
 	function submit() {
 		const value = text.trim();
 		if (!value || disabled) return;
-		dispatch('send', { text: value, mode });
+		dispatch('send', { text: value });
 		text = '';
 		autoresize();
 	}
@@ -71,28 +59,28 @@
 	function onModelSelect(event: CustomEvent<{ model: string }>) {
 		selectedModel.set(event.detail.model);
 	}
-
-	function applyStarterQuery(query: string) {
-		if (disabled) return;
-		text = query;
-		autoresize();
-		textareaEl?.focus();
-	}
 </script>
 
 <div class="unified-input-container">
-	<div class="mode-row" role="tablist" aria-label="Search mode">
-		{#each modes as item}
-			<button
-				type="button"
-				class="mode-pill"
-				class:active={mode === item.value}
-				on:click={() => (mode = item.value)}
-				disabled={disabled}
-			>
-				{item.label}
-			</button>
-		{/each}
+	<div class="capabilities-row" aria-label="Capabilities">
+		<button
+			type="button"
+			class="capability-pill"
+			class:active={useWeb}
+			on:click={() => (useWeb = !useWeb)}
+			disabled={disabled}
+		>
+			Web
+		</button>
+		<button
+			type="button"
+			class="capability-pill"
+			class:active={useFiles}
+			on:click={() => (useFiles = !useFiles)}
+			disabled={disabled}
+		>
+			Files
+		</button>
 	</div>
 
 	<textarea
@@ -118,7 +106,7 @@
 				Advanced
 			</button>
 			<button type="button" class="send" on:click={submit} disabled={disabled || text.trim().length === 0}>
-				Research
+				Send
 			</button>
 		</div>
 	</div>
@@ -127,14 +115,6 @@
 			<ModelPicker models={$availableModels} value={$selectedModel} on:select={onModelSelect} />
 		</div>
 	{/if}
-
-	<div class="starter-grid" aria-label="Suggested starter queries">
-		{#each starterQueries as query}
-			<button type="button" class="starter-pill" on:click={() => applyStarterQuery(query)} disabled={disabled}>
-				{query}
-			</button>
-		{/each}
-	</div>
 
 	<input bind:this={fileInputEl} type="file" hidden on:change={onPickFile} />
 </div>
@@ -157,27 +137,29 @@
 		box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
 	}
 
-	.mode-row {
+	.capabilities-row {
 		display: flex;
 		gap: 8px;
 		margin-bottom: 12px;
 		flex-wrap: wrap;
 	}
 
-	.mode-pill {
+	.capability-pill {
 		border: 1px solid var(--border);
 		background: transparent;
 		color: var(--text-secondary);
-		padding: 6px 12px;
+		padding: 5px 11px;
 		border-radius: 999px;
-		font-size: 0.82rem;
-		min-height: 34px;
+		font-size: 0.8rem;
+		min-height: 30px;
+		opacity: 0.8;
 	}
 
-	.mode-pill.active {
+	.capability-pill.active {
 		background: color-mix(in oklab, var(--accent) 20%, transparent);
 		color: var(--text-primary);
 		border-color: color-mix(in oklab, var(--accent) 70%, var(--border));
+		opacity: 1;
 	}
 
 	textarea {
@@ -265,37 +247,9 @@
 		padding-top: 8px;
 	}
 
-	.starter-grid {
-		display: grid;
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: 8px;
-		margin-top: 14px;
-	}
-
-	.starter-pill {
-		text-align: left;
-		border: 1px solid var(--border);
-		background: transparent;
-		color: var(--text-secondary);
-		padding: 10px 12px;
-		border-radius: 10px;
-		line-height: 1.35;
-		font-size: 0.85rem;
-		min-height: 36px;
-	}
-
-	.starter-pill:hover {
-		background: var(--bg-secondary);
-		color: var(--text-primary);
-	}
-
 	@media (max-width: 768px) {
 		.unified-input-container {
 			padding: 14px;
-		}
-
-		.starter-grid {
-			grid-template-columns: 1fr;
 		}
 	}
 

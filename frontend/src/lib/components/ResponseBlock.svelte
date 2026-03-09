@@ -25,7 +25,7 @@
 		{/if}
 		<div class="sources">
 			<div class="sources-label">Sources</div>
-			<div class="sources-placeholder">Citations will appear here for this answer.</div>
+			<div class="sources-placeholder">Sources appear here when web or file context is used.</div>
 		</div>
 	{/if}
 </div>

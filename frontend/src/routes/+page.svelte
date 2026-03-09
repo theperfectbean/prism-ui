@@ -21,7 +21,6 @@
 	let requestError = '';
 	let toastMessage = '';
 	let lastSentText = '';
-	let lastSentMode: 'web' | 'academic' | 'files' = 'web';
 	let toastTimer: ReturnType<typeof setTimeout> | null = null;
 	let loadingConversationId: string | null = null;
 	let loadingSpaceId: string | null = null;
@@ -38,14 +37,12 @@
 		void hydrateSpace($activeSpace);
 	}
 
-	async function handleSend(event: CustomEvent<{ text: string; mode: 'web' | 'academic' | 'files' }>) {
+	async function handleSend(event: CustomEvent<{ text: string }>) {
 		if (isAnyStreaming) {
 			return;
 		}
 		const userText = event.detail.text;
-		const searchMode = event.detail.mode;
 		lastSentText = userText;
-		lastSentMode = searchMode;
 
 		requestError = '';
 		
@@ -67,8 +64,7 @@
 					conversation_id: $activeConversation ?? undefined,
 					model: $selectedModel,
 					messages: buildMessageHistory($turns),
-					space_id: $activeSpace ?? undefined,
-					search_mode: searchMode
+					space_id: $activeSpace ?? undefined
 				},
 				(streamEvent) => applyStreamEvent(streamEvent)
 			);
@@ -152,7 +148,7 @@
 
 	async function retryLastMessage() {
 		if (!lastSentText) return;
-		await handleSend(new CustomEvent('send', { detail: { text: lastSentText, mode: lastSentMode } }));
+		await handleSend(new CustomEvent('send', { detail: { text: lastSentText } }));
 	}
 
 	async function hydrateConversation(conversationId: string) {
@@ -264,7 +260,7 @@
 	{#if $turns.length === 0}
 		<div class="empty-state-body">
 			<h1>Ask anything</h1>
-			<p>Start a research thread and get an answer with sources.</p>
+			<p>Start a conversation.</p>
 		</div>
 	{/if}
 
