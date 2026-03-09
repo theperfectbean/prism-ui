@@ -13,7 +13,6 @@
 	let text = '';
 	let useWeb = true;
 	let useFiles = false;
-	let advancedOpen = false;
 	let textareaEl: HTMLTextAreaElement;
 	let fileInputEl: HTMLInputElement;
 	let resizeFrame = 0;
@@ -97,24 +96,12 @@
 			<button type="button" class="ghost attach" on:click={openPicker} disabled={disabled}>Attach</button>
 		</div>
 		<div class="right-controls">
-			<button
-				type="button"
-				class="ghost advanced"
-				on:click={() => (advancedOpen = !advancedOpen)}
-				disabled={disabled}
-			>
-				Advanced
-			</button>
+			<ModelPicker models={$availableModels} value={$selectedModel} on:select={onModelSelect} />
 			<button type="button" class="send" on:click={submit} disabled={disabled || text.trim().length === 0}>
 				Send
 			</button>
 		</div>
 	</div>
-	{#if advancedOpen}
-		<div class="advanced-row">
-			<ModelPicker models={$availableModels} value={$selectedModel} on:select={onModelSelect} />
-		</div>
-	{/if}
 
 	<input bind:this={fileInputEl} type="file" hidden on:change={onPickFile} />
 </div>
@@ -234,17 +221,6 @@
 		display: flex;
 		align-items: center;
 		gap: 8px;
-	}
-
-	.advanced {
-		font-size: 0.82rem;
-		opacity: 0.78;
-	}
-
-	.advanced-row {
-		display: flex;
-		justify-content: flex-end;
-		padding-top: 8px;
 	}
 
 	@media (max-width: 768px) {

@@ -7,6 +7,7 @@
 	import { spaces } from '$lib/stores/spaces';
 	import { sidebarOpen } from '$lib/stores/sidebar';
 	import Sidebar from '$lib/components/Sidebar.svelte';
+	import { getInitialModelID } from '$lib/models/curated';
 
 	onMount(async () => {
 		const storedTheme = localStorage.getItem('theme');
@@ -25,9 +26,7 @@
 		try {
 			const models = await fetchModels();
 			availableModels.set(models);
-			if (models.length > 0) {
-				selectedModel.set(models[0].id);
-			}
+			selectedModel.set(getInitialModelID(models));
 		} catch {
 			availableModels.set([]);
 		}
