@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { createEventDispatcher } from 'svelte';
-	import ColumnSelector from './ColumnSelector.svelte';
+	import { availableModels } from '$lib/stores/models';
+	import { selectedModel } from '$lib/stores/chat';
+	import ModelPicker from './ModelPicker.svelte';
 
 	const dispatch = createEventDispatcher<{
 		send: { text: string };
@@ -50,6 +52,10 @@
 		dispatch('upload', { file });
 		input.value = '';
 	}
+
+	function onModelSelect(event: CustomEvent<{ model: string }>) {
+		selectedModel.set(event.detail.model);
+	}
 </script>
 
 <div class="unified-input-container">
@@ -67,9 +73,7 @@
 			<button type="button" class="ghost attach" on:click={openPicker} disabled={disabled}>Attach</button>
 		</div>
 		<div class="right-controls">
-			<div class="selectors-wrapper">
-				<ColumnSelector />
-			</div>
+			<ModelPicker models={$availableModels} value={$selectedModel} on:select={onModelSelect} />
 			<button type="button" class="send" on:click={submit} disabled={disabled || text.trim().length === 0}>
 				Send
 			</button>
@@ -170,8 +174,4 @@
 		gap: 8px;
 	}
 
-	.selectors-wrapper {
-		display: flex;
-		justify-content: center;
-	}
 </style>

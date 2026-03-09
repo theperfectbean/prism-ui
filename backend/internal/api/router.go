@@ -50,6 +50,7 @@ func NewRouter(db *sql.DB, liteLLMURL string, liteLLMMasterKey string, ragServic
 
 	r.Get("/api/health", s.healthHandler)
 	r.Get("/api/models", s.modelsHandler)
+	r.Get("/api/models/curated", s.curatedModelsHandler)
 
 	r.Route("/api/conversations", func(r chi.Router) {
 		r.Get("/", s.listConversationsHandler)
@@ -60,11 +61,14 @@ func NewRouter(db *sql.DB, liteLLMURL string, liteLLMMasterKey string, ragServic
 
 	r.Post("/api/chat/stream", s.chatStreamHandler)
 
-	r.Route("/api/roles", func(r chi.Router) {
-		r.Get("/", s.listRolesHandler)
-		r.Post("/", s.createRoleHandler)
-		r.Put("/{id}", s.updateRoleHandler)
-		r.Delete("/{id}", s.deleteRoleHandler)
+	r.Route("/api/spaces", func(r chi.Router) {
+		r.Get("/", s.listSpacesHandler)
+		r.Post("/", s.createSpaceHandler)
+		r.Get("/{id}", s.getSpaceHandler)
+		r.Put("/{id}", s.updateSpaceHandler)
+		r.Delete("/{id}", s.deleteSpaceHandler)
+		r.Post("/{id}/documents", s.addSpaceDocumentHandler)
+		r.Delete("/{id}/documents/{docId}", s.removeSpaceDocumentHandler)
 	})
 
 	r.Route("/api/documents", func(r chi.Router) {

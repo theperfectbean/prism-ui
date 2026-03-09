@@ -3,6 +3,13 @@ export type ChatMessage = {
 	content: string;
 };
 
+export type ActiveModelInfo = {
+	id: string;
+	display_name: string;
+	provider: string;
+	tier: string;
+};
+
 export type ModelInfo = {
 	id: string;
 	object: string;
@@ -10,11 +17,18 @@ export type ModelInfo = {
 	owned_by: string;
 };
 
-export type Role = {
+export type Space = {
 	id: string;
 	name: string;
-	rules: string;
-	default_files: string[];
+	instructions: string;
+	created_at?: string;
+	updated_at?: string;
+};
+
+export type SpaceDetail = {
+	space: Space;
+	documents: DocumentSummary[];
+	conversations: Conversation[];
 };
 
 export type DocumentSummary = {
@@ -28,6 +42,7 @@ export type DocumentSummary = {
 export type Conversation = {
 	id: string;
 	title: string;
+	space_id?: string;
 	created_at?: string;
 	updated_at?: string;
 };
@@ -49,9 +64,9 @@ export type ConversationDetail = {
 
 export type ChatStreamParams = {
 	conversation_id?: string;
-	models: string[];
+	model: string;
 	messages: ChatMessage[];
-	role_id?: string;
+	space_id?: string;
 };
 
 export type StreamEvent = {
@@ -84,19 +99,9 @@ async function request<T>(url: string, options?: RequestInit): Promise<T> {
 	return (await response.json()) as T;
 }
 
-export async function fetchModels(): Promise<string[]> {
-	const payload = await request<{ data: Array<{ id: string }> }>('/api/models');
-	const allModels = payload.data?.map((m: any) => m.id) ?? [];
-	return allModels.filter(id => {
-		if (!id || id.trim() === '') return false;
-		if (/^\*+$/.test(id.trim())) return false;
-
-		const lower = id.toLowerCase();
-		return !lower.includes('-audio') &&
-			!lower.includes('-transcribe') &&
-			!lower.includes('-realtime') &&
-			!lower.includes('-search');
-	});
+export async function fetchModels(): Promise<ActiveModelInfo[]> {
+	const payload = await request<{ data: ActiveModelInfo[] }>('/api/models/curated');
+	return payload.data ?? [];
 }
 
 export async function fetchConversations(): Promise<Conversation[]> {
@@ -104,8 +109,11 @@ export async function fetchConversations(): Promise<Conversation[]> {
 	return payload.conversations ?? [];
 }
 
-export async function createConversation(): Promise<Conversation> {
-	return await request<Conversation>('/api/conversations', { method: 'POST' });
+export async function createConversation(space_id?: string): Promise<Conversation> {
+	return await request<Conversation>('/api/conversations', {
+		method: 'POST',
+		body: JSON.stringify(space_id ? { space_id } : {})
+	});
 }
 
 export async function fetchConversation(id: string): Promise<ConversationDetail> {
@@ -116,21 +124,36 @@ export async function deleteConversation(id: string): Promise<void> {
 	await request<void>(`/api/conversations/${id}`, { method: 'DELETE' });
 }
 
-export async function fetchRoles(): Promise<Role[]> {
-	const payload = await request<{ roles: Role[] }>('/api/roles');
-	return payload.roles ?? [];
+export async function fetchSpaces(): Promise<Space[]> {
+	const payload = await request<{ spaces: Space[] }>('/api/spaces');
+	return payload.spaces ?? [];
 }
 
-export async function createRole(role: Omit<Role, 'id'>): Promise<Role> {
-	return await request<Role>('/api/roles', { method: 'POST', body: JSON.stringify(role) });
+export async function createSpace(space: Partial<Space>): Promise<Space> {
+	return await request<Space>('/api/spaces', { method: 'POST', body: JSON.stringify(space) });
 }
 
-export async function updateRole(id: string, role: Omit<Role, 'id'>): Promise<Role> {
-	return await request<Role>(`/api/roles/${id}`, { method: 'PUT', body: JSON.stringify(role) });
+export async function fetchSpace(id: string): Promise<SpaceDetail> {
+	return await request<SpaceDetail>(`/api/spaces/${id}`);
 }
 
-export async function deleteRole(id: string): Promise<void> {
-	await request<void>(`/api/roles/${id}`, { method: 'DELETE' });
+export async function updateSpace(id: string, payload: { name: string; instructions: string; document_ids: string[] }): Promise<void> {
+	await request<void>(`/api/spaces/${id}`, { method: 'PUT', body: JSON.stringify(payload) });
+}
+
+export async function deleteSpace(id: string): Promise<void> {
+	await request<void>(`/api/spaces/${id}`, { method: 'DELETE' });
+}
+
+export async function attachSpaceDocument(spaceID: string, documentID: string): Promise<void> {
+	await request<void>(`/api/spaces/${spaceID}/documents`, {
+		method: 'POST',
+		body: JSON.stringify({ document_id: documentID })
+	});
+}
+
+export async function detachSpaceDocument(spaceID: string, documentID: string): Promise<void> {
+	await request<void>(`/api/spaces/${spaceID}/documents/${documentID}`, { method: 'DELETE' });
 }
 
 export async function fetchDocuments(): Promise<DocumentSummary[]> {

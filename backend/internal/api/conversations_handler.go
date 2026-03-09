@@ -12,6 +12,7 @@ import (
 type conversationResponse struct {
 	ID        string `json:"id"`
 	Title     string `json:"title"`
+	SpaceID   string `json:"space_id,omitempty"`
 	CreatedAt string `json:"created_at,omitempty"`
 	UpdatedAt string `json:"updated_at,omitempty"`
 }
@@ -32,14 +33,21 @@ type conversationDetailResponse struct {
 }
 
 type createConversationPayload struct {
-	Title string `json:"title"`
+	Title   string `json:"title"`
+	SpaceID string `json:"space_id"`
 }
 
 func (s *Server) listConversationsHandler(w http.ResponseWriter, r *http.Request) {
-	rows, err := s.db.QueryContext(
-		r.Context(),
-		`SELECT id, title, created_at, updated_at FROM conversations ORDER BY updated_at DESC`,
-	)
+	spaceID := strings.TrimSpace(r.URL.Query().Get("space_id"))
+	query := `SELECT id, title, COALESCE(space_id, ''), created_at, updated_at FROM conversations`
+	args := make([]any, 0)
+	if spaceID != "" {
+		query += ` WHERE space_id = ?`
+		args = append(args, spaceID)
+	}
+	query += ` ORDER BY updated_at DESC`
+
+	rows, err := s.db.QueryContext(r.Context(), query, args...)
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "failed to list conversations"})
 		return
@@ -49,7 +57,7 @@ func (s *Server) listConversationsHandler(w http.ResponseWriter, r *http.Request
 	conversations := make([]conversationResponse, 0)
 	for rows.Next() {
 		var item conversationResponse
-		if err := rows.Scan(&item.ID, &item.Title, &item.CreatedAt, &item.UpdatedAt); err != nil {
+		if err := rows.Scan(&item.ID, &item.Title, &item.SpaceID, &item.CreatedAt, &item.UpdatedAt); err != nil {
 			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "failed to decode conversations"})
 			return
 		}
@@ -69,13 +77,15 @@ func (s *Server) createConversationHandler(w http.ResponseWriter, r *http.Reques
 	if title == "" {
 		title = "New Chat"
 	}
+	spaceID := strings.TrimSpace(payload.SpaceID)
 
 	conversationID := generateID("conv")
 	_, err := s.db.ExecContext(
 		r.Context(),
-		`INSERT INTO conversations (id, title) VALUES (?, ?)`,
+		`INSERT INTO conversations (id, title, space_id) VALUES (?, ?, NULLIF(?, ''))`,
 		conversationID,
 		title,
+		spaceID,
 	)
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "failed to create conversation"})
@@ -85,6 +95,7 @@ func (s *Server) createConversationHandler(w http.ResponseWriter, r *http.Reques
 	writeJSON(w, http.StatusCreated, conversationResponse{
 		ID:    conversationID,
 		Title: title,
+		SpaceID: spaceID,
 	})
 }
 
@@ -98,9 +109,9 @@ func (s *Server) getConversationHandler(w http.ResponseWriter, r *http.Request) 
 	var convo conversationResponse
 	err := s.db.QueryRowContext(
 		r.Context(),
-		`SELECT id, title, created_at, updated_at FROM conversations WHERE id = ?`,
+		`SELECT id, title, COALESCE(space_id, ''), created_at, updated_at FROM conversations WHERE id = ?`,
 		conversationID,
-	).Scan(&convo.ID, &convo.Title, &convo.CreatedAt, &convo.UpdatedAt)
+	).Scan(&convo.ID, &convo.Title, &convo.SpaceID, &convo.CreatedAt, &convo.UpdatedAt)
 	if err != nil {
 		if err == sql.ErrNoRows {
 			writeJSON(w, http.StatusNotFound, map[string]string{"error": "conversation not found"})

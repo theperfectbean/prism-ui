@@ -2,14 +2,12 @@ package api
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
 	"sort"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/gary/prism-ui/backend/internal/gateway"
@@ -18,9 +16,9 @@ import (
 
 type chatStreamRequest struct {
 	ConversationID string            `json:"conversation_id"`
-	Models         []string          `json:"models"`
+	Model          string            `json:"model"`
 	Messages       []gateway.Message `json:"messages"`
-	RoleID         string            `json:"role_id"`
+	SpaceID        string            `json:"space_id"`
 }
 
 type sseEvent struct {
@@ -39,8 +37,9 @@ func (s *Server) chatStreamHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if len(payload.Models) == 0 || len(payload.Models) > 3 {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "models must include between 1 and 3 entries"})
+	model := strings.TrimSpace(payload.Model)
+	if model == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "model is required"})
 		return
 	}
 	if len(payload.Messages) == 0 {
@@ -53,30 +52,30 @@ func (s *Server) chatStreamHandler(w http.ResponseWriter, r *http.Request) {
 		conversationID = generateID("conv")
 	}
 
-	if err := s.ensureConversation(r.Context(), conversationID, payload.Messages); err != nil {
+	if err := s.ensureConversation(r.Context(), conversationID, strings.TrimSpace(payload.SpaceID), payload.Messages); err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "failed to initialize conversation"})
 		return
 	}
 
 	finalMessages := append([]gateway.Message{}, payload.Messages...)
-	var roleDefaultFiles []string
-	if payload.RoleID != "" {
-		roleRules, defaultFiles, err := s.loadRoleContext(r.Context(), payload.RoleID)
+	var spaceDocumentIDs []string
+	if strings.TrimSpace(payload.SpaceID) != "" {
+		spaceRules, documentIDs, err := s.loadSpaceContext(r.Context(), payload.SpaceID)
 		if err != nil {
-			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid role_id"})
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid space_id"})
 			return
 		}
-		roleDefaultFiles = defaultFiles
-		if roleRules != "" {
-			finalMessages = append([]gateway.Message{{Role: "system", Content: roleRules}}, finalMessages...)
+		spaceDocumentIDs = documentIDs
+		if spaceRules != "" {
+			finalMessages = append([]gateway.Message{{Role: "system", Content: spaceRules}}, finalMessages...)
 		}
 	}
 
 	if s.ragService != nil {
 		queryText := latestUserMessage(payload.Messages)
 		retrievedChunks, err := s.ragService.SearchChunks(r.Context(), queryText, 5)
-		if err == nil && len(roleDefaultFiles) > 0 {
-			defaultFileChunks, defaultErr := s.ragService.FetchChunksForDocuments(r.Context(), roleDefaultFiles, 2)
+		if err == nil && len(spaceDocumentIDs) > 0 {
+			defaultFileChunks, defaultErr := s.ragService.FetchChunksForDocuments(r.Context(), spaceDocumentIDs, 2)
 			if defaultErr == nil {
 				retrievedChunks = append(retrievedChunks, defaultFileChunks...)
 			}
@@ -97,34 +96,18 @@ func (s *Server) chatStreamHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	eventCh := make(chan sseEvent, 256)
-	outputs := make([]string, len(payload.Models))
-	var outputsMu sync.Mutex
-	var wg sync.WaitGroup
-
-	eventCh <- sseEvent{Column: 0, Model: payload.Models[0], ConversationID: conversationID}
-
-	for index, modelName := range payload.Models {
-		wg.Add(1)
-		go func(column int, model string) {
-			defer wg.Done()
-			s.streamModel(r.Context(), finalMessages, model, column, eventCh, &outputsMu, outputs)
-		}(index, modelName)
+	if err := s.writeSSE(w, sseEvent{Column: 0, Model: model, ConversationID: conversationID}); err != nil {
+		return
 	}
+	flusher.Flush()
 
-	go func() {
-		wg.Wait()
-		close(eventCh)
-	}()
-
-	for event := range eventCh {
-		if err := s.writeSSE(w, event); err != nil {
-			return
-		}
+	output, err := s.streamModel(r.Context(), finalMessages, model, w, flusher)
+	if err != nil {
+		_ = s.writeSSE(w, sseEvent{Column: 0, Model: model, Error: err.Error(), Done: true})
 		flusher.Flush()
 	}
 
-	if err := s.persistTurn(r.Context(), conversationID, payload.Messages, payload.Models, outputs); err != nil {
+	if err := s.persistTurn(r.Context(), conversationID, payload.Messages, model, output); err != nil {
 		fmt.Printf("warning: persist failed: %v\n", err)
 	}
 }
@@ -133,48 +116,51 @@ func (s *Server) streamModel(
 	ctx context.Context,
 	messages []gateway.Message,
 	model string,
-	column int,
-	eventCh chan<- sseEvent,
-	outputsMu *sync.Mutex,
-	outputs []string,
-) {
+	w http.ResponseWriter,
+	flusher http.Flusher,
+) (string, error) {
 	body, status, err := s.gatewayClient.StartChatStream(ctx, gateway.ChatRequest{
 		Model:    model,
 		Messages: messages,
 		Stream:   true,
 	})
 	if err != nil {
-		eventCh <- sseEvent{Column: column, Model: model, Error: err.Error(), Done: true}
-		return
+		return "", err
 	}
 	defer body.Close()
 
 	if status >= http.StatusBadRequest {
 		errorBody, _ := io.ReadAll(io.LimitReader(body, 4096))
-		eventCh <- sseEvent{Column: column, Model: model, Error: fmt.Sprintf("upstream status %d: %s", status, strings.TrimSpace(string(errorBody))), Done: true}
-		return
+		return "", fmt.Errorf("upstream status %d: %s", status, strings.TrimSpace(string(errorBody)))
 	}
 
 	doneSent := false
+	var output strings.Builder
 	parseErr := gateway.ParseChatCompletionStream(body, func(chunk gateway.StreamChunk) error {
 		if chunk.Done && doneSent {
 			return nil
 		}
 		if chunk.Token != "" {
-			outputsMu.Lock()
-			outputs[column] += chunk.Token
-			outputsMu.Unlock()
-			eventCh <- sseEvent{Column: column, Model: model, Token: chunk.Token}
+			output.WriteString(chunk.Token)
+			if err := s.writeSSE(w, sseEvent{Column: 0, Model: model, Token: chunk.Token}); err != nil {
+				return err
+			}
+			flusher.Flush()
 		}
 		if chunk.Done {
 			doneSent = true
-			eventCh <- sseEvent{Column: column, Model: model, Done: true}
+			if err := s.writeSSE(w, sseEvent{Column: 0, Model: model, Done: true}); err != nil {
+				return err
+			}
+			flusher.Flush()
 		}
 		return nil
 	})
 	if parseErr != nil {
-		eventCh <- sseEvent{Column: column, Model: model, Error: parseErr.Error(), Done: true}
+		return output.String(), parseErr
 	}
+
+	return output.String(), nil
 }
 
 func (s *Server) writeSSE(w http.ResponseWriter, event sseEvent) error {
@@ -190,7 +176,7 @@ func (s *Server) writeSSE(w http.ResponseWriter, event sseEvent) error {
 	return nil
 }
 
-func (s *Server) ensureConversation(ctx context.Context, conversationID string, messages []gateway.Message) error {
+func (s *Server) ensureConversation(ctx context.Context, conversationID string, spaceID string, messages []gateway.Message) error {
 	title := "New Chat"
 	for _, message := range messages {
 		if message.Role == "user" && strings.TrimSpace(message.Content) != "" {
@@ -201,12 +187,19 @@ func (s *Server) ensureConversation(ctx context.Context, conversationID string, 
 
 	_, err := s.db.ExecContext(
 		ctx,
-		`INSERT OR IGNORE INTO conversations (id, title) VALUES (?, ?)`,
+		`INSERT OR IGNORE INTO conversations (id, title, space_id) VALUES (?, ?, NULLIF(?, ''))`,
 		conversationID,
 		title,
+		spaceID,
 	)
 	if err != nil {
 		return err
+	}
+
+	if strings.TrimSpace(spaceID) != "" {
+		if _, err := s.db.ExecContext(ctx, `UPDATE conversations SET space_id = NULLIF(?, '') WHERE id = ?`, spaceID, conversationID); err != nil {
+			return err
+		}
 	}
 
 	_, err = s.db.ExecContext(
@@ -217,25 +210,36 @@ func (s *Server) ensureConversation(ctx context.Context, conversationID string, 
 	return err
 }
 
-func (s *Server) loadRoleContext(ctx context.Context, roleID string) (string, []string, error) {
-	var rules string
-	var defaultFilesRaw string
-	err := s.db.QueryRowContext(ctx, `SELECT rules, default_files FROM roles WHERE id = ?`, roleID).Scan(&rules, &defaultFilesRaw)
+func (s *Server) loadSpaceContext(ctx context.Context, spaceID string) (string, []string, error) {
+	var instructions string
+	err := s.db.QueryRowContext(ctx, `SELECT instructions FROM spaces WHERE id = ?`, spaceID).Scan(&instructions)
 	if err != nil {
-		if err == sql.ErrNoRows {
-			return "", nil, fmt.Errorf("role not found")
-		}
 		return "", nil, err
 	}
 
-	defaultFiles := make([]string, 0)
-	if strings.TrimSpace(defaultFilesRaw) != "" {
-		_ = json.Unmarshal([]byte(defaultFilesRaw), &defaultFiles)
+	rows, err := s.db.QueryContext(ctx, `SELECT document_id FROM space_documents WHERE space_id = ?`, spaceID)
+	if err != nil {
+		return "", nil, err
 	}
-	return rules, defaultFiles, nil
+	defer rows.Close()
+
+	documentIDs := make([]string, 0)
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return "", nil, err
+		}
+		documentIDs = append(documentIDs, id)
+	}
+
+	if err := rows.Err(); err != nil {
+		return "", nil, err
+	}
+
+	return instructions, documentIDs, nil
 }
 
-func (s *Server) persistTurn(ctx context.Context, conversationID string, messages []gateway.Message, models []string, outputs []string) error {
+func (s *Server) persistTurn(ctx context.Context, conversationID string, messages []gateway.Message, model string, output string) error {
 	latestUser := ""
 	for idx := len(messages) - 1; idx >= 0; idx-- {
 		if messages[idx].Role == "user" {
@@ -259,19 +263,16 @@ func (s *Server) persistTurn(ctx context.Context, conversationID string, message
 		}
 	}
 
-	for index, output := range outputs {
-		if strings.TrimSpace(output) == "" {
-			continue
-		}
+	if strings.TrimSpace(output) != "" {
 		if _, err := s.db.ExecContext(
 			ctx,
 			`INSERT INTO messages (id, conversation_id, column_index, role, content, model) VALUES (?, ?, ?, ?, ?, ?)`,
 			generateID("msg"),
 			conversationID,
-			index,
+			0,
 			"assistant",
 			output,
-			models[index],
+			model,
 		); err != nil {
 			return err
 		}

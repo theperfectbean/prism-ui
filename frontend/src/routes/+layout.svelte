@@ -1,10 +1,10 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import '../app.css';
-	import { fetchConversations, fetchModels, fetchRoles } from '$lib/api';
-	import { conversations } from '$lib/stores/chat';
+	import { fetchConversations, fetchModels, fetchSpaces } from '$lib/api';
+	import { conversations, selectedModel } from '$lib/stores/chat';
 	import { availableModels } from '$lib/stores/models';
-	import { roles } from '$lib/stores/roles';
+	import { spaces } from '$lib/stores/spaces';
 	import { sidebarOpen } from '$lib/stores/sidebar';
 	import Sidebar from '$lib/components/Sidebar.svelte';
 
@@ -25,22 +25,24 @@
 		try {
 			const models = await fetchModels();
 			availableModels.set(models);
+			if (models.length > 0) {
+				selectedModel.set(models[0].id);
+			}
 		} catch {
 			availableModels.set([]);
 		}
 
 		try {
 			const list = await fetchConversations();
-			conversations.set(list.map((item) => ({ id: item.id, title: item.title })));
+			conversations.set(list);
 		} catch {
 			conversations.set([]);
 		}
 
 		try {
-			const roleList = await fetchRoles();
-			roles.set(roleList);
+			spaces.set(await fetchSpaces());
 		} catch {
-			roles.set([]);
+			spaces.set([]);
 		}
 	});
 </script>

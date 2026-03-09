@@ -11,6 +11,7 @@ import (
 	"github.com/gary/prism-ui/backend/internal/api"
 	"github.com/gary/prism-ui/backend/internal/models"
 	"github.com/gary/prism-ui/backend/internal/rag"
+	"github.com/gary/prism-ui/backend/internal/worker"
 )
 
 func main() {
@@ -33,6 +34,8 @@ func main() {
 		log.Fatalf("failed to initialize sqlite: %v", err)
 	}
 	defer closeDB(db)
+
+	worker.StartOpenRouterWorker(context.Background(), db)
 
 	ragService, err := rag.NewService(context.Background(), rag.Config{
 		QdrantHost:      qdrantHost,

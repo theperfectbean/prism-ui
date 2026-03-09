@@ -3,8 +3,41 @@ package api
 import (
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 )
+
+func (s *Server) curatedModelsHandler(w http.ResponseWriter, r *http.Request) {
+	rows, err := s.db.QueryContext(r.Context(), "SELECT id, display_name, provider, tier FROM active_models ORDER BY tier, display_name")
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "failed to query models"})
+		return
+	}
+	defer rows.Close()
+
+	type curatedModel struct {
+		ID          string `json:"id"`
+		DisplayName string `json:"display_name"`
+		Provider    string `json:"provider"`
+		Tier        string `json:"tier"`
+	}
+
+	var models []curatedModel
+	for rows.Next() {
+		var m curatedModel
+		if err := rows.Scan(&m.ID, &m.DisplayName, &m.Provider, &m.Tier); err != nil {
+			log.Printf("failed to scan active_models: %v", err)
+			continue
+		}
+		models = append(models, m)
+	}
+	if err := rows.Err(); err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "error iterating models"})
+		return
+	}
+
+	writeJSON(w, http.StatusOK, map[string]any{"data": models})
+}
 
 func (s *Server) modelsHandler(w http.ResponseWriter, r *http.Request) {
 	request, err := http.NewRequestWithContext(r.Context(), http.MethodGet, fmt.Sprintf("%s/models", s.liteLLMURL), nil)

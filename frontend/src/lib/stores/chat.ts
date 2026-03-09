@@ -1,28 +1,25 @@
 import { writable } from 'svelte/store';
-import type { ChatMessage } from '$lib/api';
-
-export type ActiveModel = {
-	model: string;
-	roleId: string | null;
-};
 
 export type ConversationTurn = {
-	id: string; // Unique string for the turn
+	id: string;
 	userMessage: string;
-	responses: Array<{
+	response: {
 		model: string;
-		roleId: string | null;
 		content: string;
 		isStreaming: boolean;
 		error?: string;
-	}>;
+	};
 };
 
-export const conversations = writable<Array<{ id: string; title: string }>>([]);
+export type ConversationItem = {
+	id: string;
+	title: string;
+	space_id?: string;
+	created_at?: string;
+	updated_at?: string;
+};
+
+export const conversations = writable<ConversationItem[]>([]);
 export const activeConversation = writable<string | null>(null);
-export const activeModels = writable<ActiveModel[]>([
-	{ model: 'gpt-4o', roleId: null },
-	{ model: 'claude-sonnet', roleId: null }
-]);
-export const maxModels = writable<number>(3);
+export const selectedModel = writable<string>('');
 export const turns = writable<ConversationTurn[]>([]);
