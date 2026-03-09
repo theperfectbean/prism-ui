@@ -61,27 +61,6 @@
 </script>
 
 <div class="unified-input-container">
-	<div class="capabilities-row" aria-label="Capabilities">
-		<button
-			type="button"
-			class="capability-pill"
-			class:active={useWeb}
-			on:click={() => (useWeb = !useWeb)}
-			disabled={disabled}
-		>
-			Web
-		</button>
-		<button
-			type="button"
-			class="capability-pill"
-			class:active={useFiles}
-			on:click={() => (useFiles = !useFiles)}
-			disabled={disabled}
-		>
-			Files
-		</button>
-	</div>
-
 	<textarea
 		bind:this={textareaEl}
 		bind:value={text}
@@ -92,11 +71,27 @@
 		disabled={disabled}
 	></textarea>
 	<div class="control-bar">
-		<div class="left-controls">
+		<div class="inline-controls">
 			<button type="button" class="ghost attach" on:click={openPicker} disabled={disabled}>Attach</button>
-		</div>
-		<div class="right-controls">
 			<ModelPicker models={$availableModels} value={$selectedModel} on:select={onModelSelect} />
+			<button
+				type="button"
+				class="capability-pill"
+				class:active={useWeb}
+				on:click={() => (useWeb = !useWeb)}
+				disabled={disabled}
+			>
+				Web
+			</button>
+			<button
+				type="button"
+				class="capability-pill"
+				class:active={useFiles}
+				on:click={() => (useFiles = !useFiles)}
+				disabled={disabled}
+			>
+				Files
+			</button>
 			<button type="button" class="send" on:click={submit} disabled={disabled || text.trim().length === 0}>
 				Send
 			</button>
@@ -124,21 +119,14 @@
 		box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
 	}
 
-	.capabilities-row {
-		display: flex;
-		gap: 8px;
-		margin-bottom: 12px;
-		flex-wrap: wrap;
-	}
-
 	.capability-pill {
 		border: 1px solid var(--border);
 		background: transparent;
 		color: var(--text-secondary);
-		padding: 5px 11px;
+		padding: 6px 10px;
 		border-radius: 999px;
 		font-size: 0.8rem;
-		min-height: 30px;
+		min-height: 32px;
 		opacity: 0.8;
 	}
 
@@ -173,8 +161,10 @@
 
 	.control-bar {
 		display: flex;
-		justify-content: space-between;
 		align-items: center;
+		justify-content: flex-end;
+		flex-wrap: wrap;
+		gap: 8px;
 		padding-top: 10px;
 		margin-top: 4px;
 	}
@@ -212,15 +202,11 @@
 		cursor: not-allowed;
 	}
 
-	.left-controls {
-		display: flex;
-		align-items: center;
-	}
-
-	.right-controls {
+	.inline-controls {
 		display: flex;
 		align-items: center;
 		gap: 8px;
+		flex-wrap: wrap;
 	}
 
 	@media (max-width: 768px) {

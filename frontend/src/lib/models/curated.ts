@@ -6,10 +6,13 @@ type CuratedTarget = {
 };
 
 const CURATED_TARGETS: CuratedTarget[] = [
-	{ name: 'Claude Opus', matchTerms: ['claude opus', 'opus'] },
-	{ name: 'Claude Sonnet', matchTerms: ['claude sonnet', 'sonnet'] },
-	{ name: 'GPT-4.1 / GPT-4o', matchTerms: ['gpt-4.1', 'gpt 4.1', 'gpt-4o', 'gpt 4o', 'gpt4.1', 'gpt4o'] },
-	{ name: 'Gemini Pro', matchTerms: ['gemini pro', 'gemini-pro', 'gemini 1.5 pro', 'gemini-1.5-pro'] }
+	{ name: 'Claude Opus 4', matchTerms: ['claude opus 4', 'opus 4', 'claude opus', 'opus'] },
+	{
+		name: 'Claude 3.5 Sonnet',
+		matchTerms: ['claude 3.5 sonnet', 'claude sonnet 3.5', 'claude sonnet', 'sonnet']
+	},
+	{ name: 'GPT-4.1', matchTerms: ['gpt-4.1', 'gpt 4.1', 'gpt4.1'] },
+	{ name: 'Gemini 2.5 Pro', matchTerms: ['gemini 2.5 pro', 'gemini-2.5-pro', 'gemini pro', 'gemini-pro'] }
 ];
 
 function includesAny(text: string, terms: string[]): boolean {
