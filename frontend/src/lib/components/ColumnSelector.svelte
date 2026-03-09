@@ -53,22 +53,20 @@
 </script>
 
 <div class="selectors-row">
-	{#each $activeModels.slice(0, $maxModels) as activeModel, i}
-		<div class="selector-group">
-			<CustomDropdown 
-				value={activeModel.model} 
-				options={modelDropdownOptions} 
-				placeholder="Model..." 
-				on:change={(e) => updateModel(i, e.detail)}
-			/>
-			<CustomDropdown 
-				value={activeModel.roleId ?? ''} 
-				options={roleDropdownOptions} 
-				placeholder="Default Role" 
-				on:change={(e) => updateRole(i, e.detail === '' ? null : e.detail)}
-			/>
-		</div>
-	{/each}
+	<div class="selector-group">
+		<CustomDropdown 
+			value={$activeModels[0]?.model || ''} 
+			options={modelDropdownOptions} 
+			placeholder="Model..." 
+			on:change={(e) => updateModel(0, e.detail)}
+		/>
+		<CustomDropdown 
+			value={$activeModels[0]?.roleId ?? ''} 
+			options={roleDropdownOptions} 
+			placeholder="Default Role" 
+			on:change={(e) => updateRole(0, e.detail === '' ? null : e.detail)}
+		/>
+	</div>
 </div>
 
 <style>

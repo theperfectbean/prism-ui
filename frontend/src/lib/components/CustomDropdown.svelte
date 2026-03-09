@@ -122,8 +122,9 @@
     border-radius: 4px;
   }
   
-  li {
-    list-style-type: none;
+  :global(.dropdown-menu li), li {
+    list-style: none !important;
+    list-style-type: none !important;
     padding: 8px 16px;
     margin: 0;
     font-size: 0.9rem;
