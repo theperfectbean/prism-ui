@@ -1,3 +1,8 @@
+<script context="module" lang="ts">
+  import { writable } from 'svelte/store';
+  export const activeDropdown = writable<string | null>(null);
+</script>
+
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
 
@@ -6,21 +11,28 @@
   export let placeholder: string = 'Select...';
 
   const dispatch = createEventDispatcher<{ change: string }>();
+  const dropdownId = crypto.randomUUID();
 
-  let isOpen = false;
+  $: isOpen = $activeDropdown === dropdownId;
 
   function toggle(e: Event) {
     e.stopPropagation();
-    isOpen = !isOpen;
+    if (isOpen) {
+      $activeDropdown = null;
+    } else {
+      $activeDropdown = dropdownId;
+    }
   }
 
   function selectOption(val: string) {
-    isOpen = false;
+    $activeDropdown = null;
     dispatch('change', val);
   }
 
   function onWindowClick() {
-    isOpen = false;
+    if ($activeDropdown === dropdownId) {
+      $activeDropdown = null;
+    }
   }
 
   let selectedLabel = '';
@@ -79,10 +91,11 @@
   
   .dropdown-menu {
     position: absolute;
-    bottom: calc(100% + 8px);
+    top: 100%;
+    margin-top: 0.5rem;
     left: 50%;
     transform: translateX(-50%);
-    z-index: 100;
+    z-index: 50;
     max-height: 250px;
     overflow-y: auto;
     background: var(--bg-surface, #ffffff);
@@ -90,8 +103,8 @@
     box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
     min-width: 200px;
     margin: 0;
-    padding: 8px 0;
-    list-style: none;
+    padding: 0;
+    list-style-type: none;
   }
 
   :global([data-theme="dark"]) .dropdown-menu {
@@ -109,7 +122,9 @@
   }
   
   li {
+    list-style-type: none;
     padding: 8px 16px;
+    margin: 0;
     font-size: 0.9rem;
     cursor: pointer;
     color: var(--text-primary);

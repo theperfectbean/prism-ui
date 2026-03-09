@@ -63,13 +63,17 @@
 		disabled={disabled}
 	></textarea>
 	<div class="control-bar">
-		<button type="button" class="ghost attach" on:click={openPicker} disabled={disabled}>Attach</button>
-		<div class="selectors-wrapper">
-			<ColumnSelector />
+		<div class="left-controls">
+			<button type="button" class="ghost attach" on:click={openPicker} disabled={disabled}>Attach</button>
 		</div>
-		<button type="button" class="send" on:click={submit} disabled={disabled || text.trim().length === 0}>
-			Send
-		</button>
+		<div class="right-controls">
+			<div class="selectors-wrapper">
+				<ColumnSelector />
+			</div>
+			<button type="button" class="send" on:click={submit} disabled={disabled || text.trim().length === 0}>
+				Send
+			</button>
+		</div>
 	</div>
 	<input bind:this={fileInputEl} type="file" hidden on:change={onPickFile} />
 </div>
@@ -103,6 +107,7 @@
 		font-family: inherit;
 		font-size: 1rem;
 		line-height: 1.5;
+		flex-grow: 1;
 	}
 
 	textarea::placeholder {
@@ -154,8 +159,18 @@
 		cursor: not-allowed;
 	}
 
+	.left-controls {
+		display: flex;
+		align-items: center;
+	}
+
+	.right-controls {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+	}
+
 	.selectors-wrapper {
-		flex: 1;
 		display: flex;
 		justify-content: center;
 	}
