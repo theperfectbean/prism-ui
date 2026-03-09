@@ -88,6 +88,9 @@ export async function fetchModels(): Promise<string[]> {
 	const payload = await request<{ data: Array<{ id: string }> }>('/api/models');
 	const allModels = payload.data?.map((m: any) => m.id) ?? [];
 	return allModels.filter(id => {
+		if (!id || id.trim() === '') return false;
+		if (/^\*+$/.test(id.trim())) return false;
+
 		const lower = id.toLowerCase();
 		return !lower.includes('-audio') &&
 			!lower.includes('-transcribe') &&
