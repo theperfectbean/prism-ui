@@ -82,7 +82,7 @@
     bottom: calc(100% + 8px);
     left: 50%;
     transform: translateX(-50%);
-    z-index: 50;
+    z-index: 100;
     max-height: 250px;
     overflow-y: auto;
     background: var(--bg-surface, #ffffff);

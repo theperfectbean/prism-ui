@@ -158,6 +158,5 @@
 		flex: 1;
 		display: flex;
 		justify-content: center;
-		overflow: hidden;
 	}
 </style>
