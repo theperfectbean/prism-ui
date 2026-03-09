@@ -23,6 +23,10 @@
 		{#if isStreaming}
 			<div class="streaming">Generating…</div>
 		{/if}
+		<div class="sources">
+			<div class="sources-label">Sources</div>
+			<div class="sources-placeholder">Citations will appear here for this answer.</div>
+		</div>
 	{/if}
 </div>
 
@@ -30,14 +34,14 @@
 	.response {
 		background: var(--bg-surface);
 		border: 1px solid var(--border);
-		border-radius: 14px;
-		padding: 14px;
+		border-radius: 16px;
+		padding: 18px;
 	}
 	.response-head {
 		display: flex;
 		justify-content: space-between;
 		align-items: center;
-		margin-bottom: 10px;
+		margin-bottom: 14px;
 	}
 	.model {
 		font-size: 0.8rem;
@@ -55,7 +59,8 @@
 	}
 	.body {
 		white-space: pre-wrap;
-		line-height: 1.55;
+		line-height: 1.7;
+		font-size: 1rem;
 	}
 	.error {
 		margin: 0;
@@ -64,6 +69,26 @@
 	.streaming {
 		margin-top: 8px;
 		font-size: 0.85rem;
+		color: var(--text-secondary);
+	}
+
+	.sources {
+		margin-top: 18px;
+		padding-top: 12px;
+		border-top: 1px solid var(--border);
+		display: grid;
+		gap: 6px;
+	}
+
+	.sources-label {
+		font-size: 0.78rem;
+		text-transform: uppercase;
+		letter-spacing: 0.05em;
+		color: var(--text-secondary);
+	}
+
+	.sources-placeholder {
+		font-size: 0.92rem;
 		color: var(--text-secondary);
 	}
 </style>

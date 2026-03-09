@@ -21,6 +21,8 @@
 	let touchFromLeftEdge = false;
 	let touchStartedInSidebar = false;
 	let theme: 'dark' | 'light' = 'dark';
+	let historyOpen = true;
+	let spacesOpen = true;
 
 	$: visibleConversations = ($conversations as ConversationItem[]).filter((item) => {
 		if (!query.trim()) return true;
@@ -146,51 +148,65 @@
 	</div>
 
 	<div class="history-list">
-		<div class="history-group">
-			<div class="history-label">History</div>
-		</div>
-		{#if grouped.today.length > 0}
-			<div class="history-group">
-				<div class="history-label">Today</div>
-				{#each grouped.today as item}
-					<button type="button" class="history-item" class:active={item.id === $activeConversation} on:click={() => selectConversation(item.id)}>
-						{item.title}
-					</button>
-				{/each}
-			</div>
-		{/if}
-		{#if grouped.yesterday.length > 0}
-			<div class="history-group">
-				<div class="history-label">Yesterday</div>
-				{#each grouped.yesterday as item}
-					<button type="button" class="history-item" class:active={item.id === $activeConversation} on:click={() => selectConversation(item.id)}>
-						{item.title}
-					</button>
-				{/each}
-			</div>
-		{/if}
-		{#if grouped.older.length > 0}
-			<div class="history-group">
-				<div class="history-label">Older</div>
-				{#each grouped.older as item}
-					<button type="button" class="history-item" class:active={item.id === $activeConversation} on:click={() => selectConversation(item.id)}>
-						{item.title}
-					</button>
-				{/each}
-			</div>
-		{/if}
-	</div>
-
-	<div class="spaces">
-		<div class="spaces-head">
-			<div class="history-label">Spaces</div>
-			<button type="button" class="nav-link" on:click={handleNewSpace} disabled={creatingSpace}>+ New</button>
-		</div>
-		{#each $spaces as space}
-			<button type="button" class="history-item" class:active={space.id === $activeSpace} on:click={() => selectSpace(space.id)}>
-				{space.name}
+		<div class="section history-section">
+			<button type="button" class="section-toggle" on:click={() => (historyOpen = !historyOpen)}>
+				<span class="history-label">History</span>
+				<span class="chevron">{historyOpen ? '−' : '+'}</span>
 			</button>
-		{/each}
+			{#if historyOpen}
+				<div class="section-body">
+					{#if grouped.today.length > 0}
+						<div class="history-group">
+							<div class="history-label">Today</div>
+							{#each grouped.today as item}
+								<button type="button" class="history-item" class:active={item.id === $activeConversation} on:click={() => selectConversation(item.id)}>
+									{item.title}
+								</button>
+							{/each}
+						</div>
+					{/if}
+					{#if grouped.yesterday.length > 0}
+						<div class="history-group">
+							<div class="history-label">Yesterday</div>
+							{#each grouped.yesterday as item}
+								<button type="button" class="history-item" class:active={item.id === $activeConversation} on:click={() => selectConversation(item.id)}>
+									{item.title}
+								</button>
+							{/each}
+						</div>
+					{/if}
+					{#if grouped.older.length > 0}
+						<div class="history-group">
+							<div class="history-label">Older</div>
+							{#each grouped.older as item}
+								<button type="button" class="history-item" class:active={item.id === $activeConversation} on:click={() => selectConversation(item.id)}>
+									{item.title}
+								</button>
+							{/each}
+						</div>
+					{/if}
+				</div>
+			{/if}
+		</div>
+
+		<div class="section spaces-section">
+			<button type="button" class="section-toggle" on:click={() => (spacesOpen = !spacesOpen)}>
+				<span class="history-label">Spaces</span>
+				<span class="chevron">{spacesOpen ? '−' : '+'}</span>
+			</button>
+			{#if spacesOpen}
+				<div class="section-body">
+					<div class="spaces-head">
+						<button type="button" class="nav-link" on:click={handleNewSpace} disabled={creatingSpace}>+ New</button>
+					</div>
+					{#each $spaces as space}
+						<button type="button" class="history-item" class:active={space.id === $activeSpace} on:click={() => selectSpace(space.id)}>
+							{space.name}
+						</button>
+					{/each}
+				</div>
+			{/if}
+		</div>
 	</div>
 
 	<div class="sidebar-footer">
@@ -202,28 +218,48 @@
 <style>
 	.sidebar-root { display: flex; flex-direction: column; height: 100%; gap: 12px; }
 	.sidebar-edge-toggle { border: none; background: transparent; color: var(--text-secondary); cursor: pointer; align-self: flex-end; }
-	.sidebar-header { padding: 4px 8px; }
+	.sidebar-header { padding: 2px 8px; }
 	.sidebar-actions { display: flex; flex-direction: column; gap: 8px; }
 	.search {
 		border: 1px solid var(--border);
 		border-radius: 8px;
-		padding: 8px 10px;
+		padding: 7px 10px;
 		background: var(--bg-surface);
 		color: var(--text-primary);
 	}
 	.new-chat, .nav-link, .history-item, .sidebar-toggle {
 		border: none;
 		border-radius: 8px;
-		padding: 8px 10px;
+		padding: 7px 10px;
 		text-align: left;
 		cursor: pointer;
 		background: var(--bg-secondary);
 		color: var(--text-primary);
 	}
-	.history-list, .spaces { display: flex; flex-direction: column; gap: 8px; }
+	.new-chat, .nav-link, .history-item { min-height: 36px; }
+	.history-list { display: flex; flex-direction: column; gap: 8px; }
 	.history-group { display: flex; flex-direction: column; gap: 6px; }
 	.history-label { font-size: 0.75rem; text-transform: uppercase; color: var(--text-secondary); letter-spacing: 0.05em; }
 	.history-item.active { outline: 1px solid var(--accent); }
-	.spaces-head { display: flex; justify-content: space-between; align-items: center; }
+	.spaces-head { display: flex; justify-content: flex-end; align-items: center; }
 	.sidebar-footer { margin-top: auto; display: flex; justify-content: space-between; align-items: center; font-size: 0.85rem; color: var(--text-secondary); }
+	.section { display: grid; gap: 8px; }
+	.section-toggle {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		padding: 2px 0;
+		border: none;
+		background: transparent;
+		cursor: pointer;
+	}
+	.section-body {
+		display: grid;
+		gap: 8px;
+	}
+	.chevron {
+		color: var(--text-secondary);
+		font-size: 0.9rem;
+		line-height: 1;
+	}
 </style>

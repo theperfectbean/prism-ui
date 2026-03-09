@@ -21,6 +21,7 @@
 	let requestError = '';
 	let toastMessage = '';
 	let lastSentText = '';
+	let lastSentMode: 'web' | 'academic' | 'files' = 'web';
 	let toastTimer: ReturnType<typeof setTimeout> | null = null;
 	let loadingConversationId: string | null = null;
 	let loadingSpaceId: string | null = null;
@@ -37,12 +38,14 @@
 		void hydrateSpace($activeSpace);
 	}
 
-	async function handleSend(event: CustomEvent<{ text: string }>) {
+	async function handleSend(event: CustomEvent<{ text: string; mode: 'web' | 'academic' | 'files' }>) {
 		if (isAnyStreaming) {
 			return;
 		}
 		const userText = event.detail.text;
+		const searchMode = event.detail.mode;
 		lastSentText = userText;
+		lastSentMode = searchMode;
 
 		requestError = '';
 		
@@ -64,7 +67,8 @@
 					conversation_id: $activeConversation ?? undefined,
 					model: $selectedModel,
 					messages: buildMessageHistory($turns),
-					space_id: $activeSpace ?? undefined
+					space_id: $activeSpace ?? undefined,
+					search_mode: searchMode
 				},
 				(streamEvent) => applyStreamEvent(streamEvent)
 			);
@@ -148,7 +152,7 @@
 
 	async function retryLastMessage() {
 		if (!lastSentText) return;
-		await handleSend(new CustomEvent('send', { detail: { text: lastSentText } }));
+		await handleSend(new CustomEvent('send', { detail: { text: lastSentText, mode: lastSentMode } }));
 	}
 
 	async function hydrateConversation(conversationId: string) {
@@ -259,8 +263,8 @@
 <div class="page-layout" class:empty-state={$turns.length === 0}>
 	{#if $turns.length === 0}
 		<div class="empty-state-body">
-			<h1>Prism</h1>
-			<p>Ask a question to start a research thread.</p>
+			<h1>Ask anything</h1>
+			<p>Start a research thread and get an answer with sources.</p>
 		</div>
 	{/if}
 
@@ -316,32 +320,33 @@
 		flex: 1;
 		position: relative;
 		min-height: calc(100vh - 84px);
+		padding-top: 12px;
 	}
 
 	.page-layout.empty-state {
 		justify-content: center;
 		align-items: center;
-		padding-bottom: 80px;
+		padding: 0 16px 90px;
 	}
 
 	.empty-state-body {
 		display: flex;
 		flex-direction: column;
 		align-items: center;
-		gap: 10px;
-		margin-bottom: 22px;
+		gap: 12px;
+		margin-bottom: 24px;
 	}
 
 	.empty-state-body h1 {
 		margin: 0;
-		font-size: clamp(2rem, 4vw, 2.6rem);
+		font-size: clamp(2.4rem, 4.8vw, 3.4rem);
 		letter-spacing: -0.02em;
 	}
 
 	.empty-state-body p {
 		margin: 0;
 		color: var(--text-secondary);
-		font-size: 1rem;
+		font-size: 1.05rem;
 	}
 
 	.chat-feed-container {
@@ -356,7 +361,7 @@
 
 	.unified-feed {
 		width: 100%;
-		max-width: 860px;
+		max-width: 920px;
 		margin: 0 auto;
 		display: flex;
 		flex-direction: column;
@@ -426,18 +431,18 @@
 		bottom: 24px;
 		z-index: 20;
 		width: 100%;
-		max-width: 860px;
+		max-width: 980px;
 		display: flex;
 		flex-direction: column;
 		align-items: center;
 		transition: bottom 0.35s ease;
-		padding: 0 16px;
+		padding: 0 24px;
 	}
 
 	.input-wrapper.centered {
 		position: static;
 		bottom: auto;
-		max-width: min(860px, 100%);
+		max-width: min(980px, 100%);
 	}
 
 	@media (max-width: 768px) {

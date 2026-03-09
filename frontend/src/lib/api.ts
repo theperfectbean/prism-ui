@@ -67,6 +67,7 @@ export type ChatStreamParams = {
 	model: string;
 	messages: ChatMessage[];
 	space_id?: string;
+	search_mode?: 'web' | 'academic' | 'files';
 };
 
 export type StreamEvent = {
