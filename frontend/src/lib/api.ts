@@ -86,7 +86,14 @@ async function request<T>(url: string, options?: RequestInit): Promise<T> {
 
 export async function fetchModels(): Promise<string[]> {
 	const payload = await request<{ data: Array<{ id: string }> }>('/api/models');
-	return payload.data?.map((m: any) => m.id) ?? [];
+	const allModels = payload.data?.map((m: any) => m.id) ?? [];
+	return allModels.filter(id => {
+		const lower = id.toLowerCase();
+		return !lower.includes('-audio') &&
+			!lower.includes('-transcribe') &&
+			!lower.includes('-realtime') &&
+			!lower.includes('-search');
+	});
 }
 
 export async function fetchConversations(): Promise<Conversation[]> {

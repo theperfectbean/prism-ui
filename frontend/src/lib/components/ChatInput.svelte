@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { createEventDispatcher } from 'svelte';
+	import ColumnSelector from './ColumnSelector.svelte';
 
 	const dispatch = createEventDispatcher<{
 		send: { text: string };
@@ -51,69 +52,112 @@
 	}
 </script>
 
-<div class="input-wrap">
-	<button type="button" class="ghost" on:click={openPicker} disabled={disabled}>Attach</button>
+<div class="unified-input-container">
 	<textarea
 		bind:this={textareaEl}
 		bind:value={text}
 		on:input={autoresize}
 		on:keydown={onKeydown}
 		rows="1"
-		placeholder="Ask anything"
+		placeholder="Ask anything..."
 		disabled={disabled}
 	></textarea>
-	<button type="button" class="send" on:click={submit} disabled={disabled || text.trim().length === 0}>
-		Send
-	</button>
+	<div class="control-bar">
+		<button type="button" class="ghost attach" on:click={openPicker} disabled={disabled}>Attach</button>
+		<div class="selectors-wrapper">
+			<ColumnSelector />
+		</div>
+		<button type="button" class="send" on:click={submit} disabled={disabled || text.trim().length === 0}>
+			Send
+		</button>
+	</div>
 	<input bind:this={fileInputEl} type="file" hidden on:change={onPickFile} />
 </div>
 
 <style>
-	.input-wrap {
-		position: relative;
-		display: grid;
-		grid-template-columns: auto 1fr auto;
-		gap: 10px;
-		padding: 8px 12px;
-		border: none;
-		border-radius: 16px;
-		background: var(--bg-surface);
-		box-shadow: 0 8px 32px rgba(0, 0, 0, 0.15);
-		margin: 0 auto 24px auto;
+	.unified-input-container {
+		display: flex;
+		flex-direction: column;
+		background: var(--bg-surface, #ffffff);
+		border-radius: 1.5rem;
+		box-shadow: 0 4px 24px rgba(0, 0, 0, 0.08), 0 2px 8px rgba(0, 0, 0, 0.04);
+		padding: 12px 14px;
+		width: 100%;
 		max-width: 800px;
+		margin: 0 auto;
+		border: none;
+	}
+	
+	:global([data-theme="dark"]) .unified-input-container {
+		box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
 	}
 
 	textarea {
 		resize: none;
 		max-height: 200px;
-		min-height: 42px;
-		padding: 10px 12px;
+		min-height: 38px;
+		padding: 8px 12px;
 		border: none;
-		border-radius: 10px;
 		background: transparent;
+		color: var(--text-primary);
+		font-family: inherit;
+		font-size: 1rem;
+		line-height: 1.5;
+	}
+
+	textarea::placeholder {
+		color: var(--text-secondary);
 	}
 
 	textarea:focus {
 		outline: none;
 	}
 
+	.control-bar {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		padding-top: 8px;
+		margin-top: 4px;
+	}
+
 	button {
-		border: 1px solid var(--border);
-		border-radius: 10px;
-		padding: 0 14px;
+		border: none;
+		border-radius: 999px;
+		padding: 8px 16px;
+		font-size: 0.9rem;
+		font-weight: 500;
 		cursor: pointer;
+		transition: background 0.2s, opacity 0.2s;
 	}
 
 	button.send {
-		background: color-mix(in oklab, var(--accent) 25%, transparent);
+		background: var(--bg-primary, #e2e8f0);
+		color: var(--text-primary);
+	}
+	
+	button.send:not(:disabled):hover {
+		background: color-mix(in oklab, var(--bg-primary) 80%, var(--accent));
 	}
 
 	button.ghost {
 		background: transparent;
+		color: var(--text-secondary);
+	}
+	
+	button.ghost:not(:disabled):hover {
+		background: var(--bg-secondary);
 	}
 
 	button:disabled {
-		opacity: 0.6;
+		opacity: 0.5;
 		cursor: not-allowed;
+	}
+
+	.selectors-wrapper {
+		flex: 1;
+		display: flex;
+		justify-content: center;
+		overflow: hidden;
 	}
 </style>

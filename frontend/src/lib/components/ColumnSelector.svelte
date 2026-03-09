@@ -2,8 +2,34 @@
 	import { activeModels, maxModels } from '$lib/stores/chat';
 	import { availableModels } from '$lib/stores/models';
 	import { activeRole, roles } from '$lib/stores/roles';
+	import CustomDropdown from './CustomDropdown.svelte';
 	
+	function formatModelName(raw: string): string {
+		if (!raw) return raw;
+		
+		const lower = raw.toLowerCase();
+		if (lower.includes('gpt-4o-mini')) return 'GPT-4o Mini';
+		if (lower.includes('gpt-4o')) return 'GPT-4o';
+		if (lower.includes('claude-3-5-sonnet') || lower.includes('claude-3.5-sonnet') || lower.includes('claude-3-5-sonnet-20241022')) return 'Claude 3.5 Sonnet';
+		if (lower.includes('claude-3-5-haiku') || lower.includes('claude-3.5-haiku')) return 'Claude 3.5 Haiku';
+		if (lower.includes('claude-3-opus') || lower.includes('claude-3.opus')) return 'Claude 3 Opus';
+		if (lower.includes('gemini-1.5-pro')) return 'Gemini 1.5 Pro';
+		if (lower.includes('gemini-1.5-flash')) return 'Gemini 1.5 Flash';
+		if (lower.includes('gemini-2.5-pro')) return 'Gemini 2.5 Pro';
+		if (lower.includes('gemini-2.5-flash')) return 'Gemini 2.5 Flash';
+		if (lower.includes('o1-mini')) return 'o1 Mini';
+		if (lower.includes('o1-preview')) return 'o1 Preview';
+		if (lower.includes('o3-mini')) return 'o3 Mini';
+
+		const parts = raw.split('/');
+		let name = parts[parts.length - 1];
+		
+		return name.split('-').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
+	}
+
 	$: modelOptions = $availableModels;
+	$: modelDropdownOptions = modelOptions.map(m => ({ value: m, label: formatModelName(m) }));
+	$: roleDropdownOptions = [{ value: '', label: 'Default Role' }, ...$roles.map(r => ({ value: r.id, label: r.name }))];
 
 	function updateModel(index: number, model: string) {
 		activeModels.update(items => {
@@ -24,124 +50,39 @@
 			return next;
 		});
 	}
-
-	function setModelCount(count: number) {
-		maxModels.set(count);
-	}
 </script>
 
-<div class="model-configuration">
-	<div class="selectors-row">
-		{#each $activeModels.slice(0, $maxModels) as activeModel, i}
-			<div class="selector-group">
-				<input
-					type="text"
-					list={`models-${i}`}
-					value={activeModel.model}
-					on:input={(e) => updateModel(i, e.currentTarget.value)}
-					placeholder="Enter model string..."
-					class="model-input"
-				/>
-				<datalist id={`models-${i}`}>
-					{#each modelOptions as option}
-						<option value={option}>{option}</option>
-					{/each}
-				</datalist>
-				<select value={activeModel.roleId ?? ''} on:change={(e) => updateRole(i, e.currentTarget.value === '' ? null : e.currentTarget.value)}>
-					<option value="">Default Role</option>
-					{#each $roles as role}
-						<option value={role.id}>{role.name}</option>
-					{/each}
-				</select>
-			</div>
-		{/each}
-	</div>
-
-	<div class="count-selector" role="group" aria-label="Model count">
-		<span class="label">Compare</span>
-		<button type="button" class:active={$maxModels === 1} on:click={() => setModelCount(1)}>1</button>
-		<button type="button" class:active={$maxModels === 2} on:click={() => setModelCount(2)}>2</button>
-		<button type="button" class:active={$maxModels === 3} on:click={() => setModelCount(3)}>3</button>
-	</div>
+<div class="selectors-row">
+	{#each $activeModels.slice(0, $maxModels) as activeModel, i}
+		<div class="selector-group">
+			<CustomDropdown 
+				value={activeModel.model} 
+				options={modelDropdownOptions} 
+				placeholder="Model..." 
+				on:change={(e) => updateModel(i, e.detail)}
+			/>
+			<CustomDropdown 
+				value={activeModel.roleId ?? ''} 
+				options={roleDropdownOptions} 
+				placeholder="Default Role" 
+				on:change={(e) => updateRole(i, e.detail === '' ? null : e.detail)}
+			/>
+		</div>
+	{/each}
 </div>
 
 <style>
-	.model-configuration {
-		display: flex;
-		flex-direction: column;
-		gap: 12px;
-		background: var(--bg-surface);
-		border: 1px solid var(--border);
-		border-radius: 12px;
-		padding: 12px;
-	}
-
 	.selectors-row {
-		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-		gap: 1rem;
-		width: 100%;
+		display: flex;
+		gap: 8px;
+		align-items: center;
+		flex-wrap: wrap;
+		justify-content: center;
 	}
 
 	.selector-group {
 		display: flex;
-		gap: 0.5rem;
+		gap: 4px;
 		align-items: center;
-		width: 100%;
-	}
-
-	.label {
-		font-size: 0.8rem;
-		text-transform: uppercase;
-		color: var(--text-secondary);
-		white-space: nowrap;
-	}
-
-	select,
-	.model-input {
-		border: 1px solid var(--border);
-		border-radius: 8px;
-		padding: 6px 8px;
-		background: transparent;
-		font-size: 0.9rem;
-		color: var(--text-primary);
-		flex: 1 1 50%;
-		min-width: 0;
-		text-overflow: ellipsis;
-	}
-
-	select:focus,
-	.model-input:focus {
-		outline: none;
-		border-color: var(--accent);
-	}
-
-	.count-selector {
-		display: inline-flex;
-		align-items: center;
-		border: 1px solid var(--border);
-		border-radius: 10px;
-		overflow: hidden;
-		align-self: flex-start;
-		background: var(--bg-primary);
-	}
-
-	.count-selector .label {
-		padding: 0 12px;
-		border-right: 1px solid var(--border);
-	}
-
-	.count-selector button {
-		border: 0;
-		background: transparent;
-		color: var(--text-secondary);
-		padding: 6px 12px;
-		cursor: pointer;
-		font-weight: 500;
-	}
-
-	.count-selector button.active {
-		background: color-mix(in oklab, var(--accent) 18%, transparent);
-		color: var(--text-primary);
 	}
 </style>

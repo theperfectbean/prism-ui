@@ -1,7 +1,6 @@
 <script lang="ts">
 	import ModelComparison from '$lib/components/ModelComparison.svelte';
 	import ChatInput from '$lib/components/ChatInput.svelte';
-	import ColumnSelector from '$lib/components/ColumnSelector.svelte';
 	import { fetchConversation, streamChat, uploadDocument } from '$lib/api';
 	import { activeRole, roles } from '$lib/stores/roles';
 	import { availableModels } from '$lib/stores/models';
@@ -227,28 +226,27 @@
 		turns.set(newTurns);
 	}
 </script>
-<div class="chat-feed-container">
-	<div class="unified-feed">
-		{#if $turns.length === 0}
-			<section class="card empty-state">
-				<p>Start a new chat to get going.</p>
-			</section>
-		{/if}
-
-		{#each $turns as turn (turn.id)}
-			<div class="turn">
-				<div class="user-message">
-					<div class="bubble user">{turn.userMessage}</div>
+<div class="page-layout" class:empty-state={$turns.length === 0}>
+	<div class="chat-feed-container" class:hidden={$turns.length === 0}>
+		<div class="unified-feed">
+			{#each $turns as turn (turn.id)}
+				<div class="turn">
+					<div class="user-message">
+						<div class="bubble user">{turn.userMessage}</div>
+					</div>
+					<ModelComparison responses={turn.responses} />
 				</div>
-				<ModelComparison responses={turn.responses} />
-			</div>
-		{/each}
+			{/each}
+		</div>
+	</div>
+
+	<div class="input-wrapper" class:centered={$turns.length === 0}>
+		{#if requestError}
+			<p class="request-error">{requestError}</p>
+		{/if}
+		<ChatInput disabled={isAnyStreaming} on:send={handleSend} on:upload={handleUpload} />
 	</div>
 </div>
-
-{#if requestError}
-	<p class="request-error">{requestError}</p>
-{/if}
 
 {#if toastMessage}
 	<div class="toast" role="status" aria-live="polite">
@@ -257,20 +255,25 @@
 	</div>
 {/if}
 
-<section class="input-row">
-	<div class="global-selector">
-		<ColumnSelector />
-	</div>
-	<ChatInput disabled={isAnyStreaming} on:send={handleSend} on:upload={handleUpload} />
-</section>
-
 <style>
 
+
+	.page-layout {
+		display: flex;
+		flex-direction: column;
+		flex: 1;
+		position: relative;
+		min-height: calc(100vh - 84px);
+	}
 
 	.chat-feed-container {
 		display: flex;
 		flex-direction: column;
-		min-height: calc(100vh - 120px);
+		flex: 1;
+	}
+
+	.chat-feed-container.hidden {
+		display: none;
 	}
 
 	.unified-feed {
@@ -280,7 +283,7 @@
 		display: flex;
 		flex-direction: column;
 		gap: 24px;
-		padding: 24px 0;
+		padding: 24px 0 100px 0;
 		flex: 1;
 	}
 
@@ -340,25 +343,24 @@
 		cursor: pointer;
 	}
 
-	.input-row {
+	.input-wrapper {
 		position: sticky;
-		bottom: 0;
-		padding-top: 24px;
+		bottom: 24px;
 		z-index: 20;
-		background: linear-gradient(180deg, transparent 0%, var(--bg-primary) 30%);
-	}
-
-	.empty-state {
-		text-align: center;
-		padding: 40px;
-		color: var(--text-secondary);
-		border-radius: 12px;
-	}
-
-	.global-selector {
-		max-width: 800px;
-		margin: 0 auto 12px auto;
+		width: 100%;
 		display: flex;
-		justify-content: flex-end;
+		flex-direction: column;
+		align-items: center;
+		transition: all 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+		padding: 0 16px;
+	}
+
+	.input-wrapper.centered {
+		position: absolute;
+		top: 50%;
+		left: 0;
+		right: 0;
+		transform: translateY(-50%);
+		bottom: auto;
 	}
 </style>
