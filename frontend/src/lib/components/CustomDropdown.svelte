@@ -1,17 +1,18 @@
 <script context="module" lang="ts">
   import { writable } from 'svelte/store';
   export const activeDropdown = writable<string | null>(null);
+  let dropdownCounter = 0;
 </script>
 
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
 
   export let value: string;
-  export let options: { value: string; label: string }[];
+  export let options: { value: string; label: string }[] = [];
   export let placeholder: string = 'Select...';
 
   const dispatch = createEventDispatcher<{ change: string }>();
-  const dropdownId = crypto.randomUUID();
+  const dropdownId = `dropdown-${dropdownCounter++}`;
 
   $: isOpen = $activeDropdown === dropdownId;
 
@@ -37,7 +38,7 @@
 
   let selectedLabel = '';
   $: {
-    const opt = options.find(o => o.value === value);
+    const opt = (options || []).find(o => o.value === value);
     selectedLabel = opt ? opt.label : (value || placeholder);
   }
 </script>

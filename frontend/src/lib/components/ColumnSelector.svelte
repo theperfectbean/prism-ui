@@ -27,9 +27,9 @@
 		return name.split('-').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
 	}
 
-	$: modelOptions = $availableModels;
+	$: modelOptions = $availableModels || [];
 	$: modelDropdownOptions = modelOptions.map(m => ({ value: m, label: formatModelName(m) }));
-	$: roleDropdownOptions = [{ value: '', label: 'Default Role' }, ...$roles.map(r => ({ value: r.id, label: r.name }))];
+	$: roleDropdownOptions = [{ value: '', label: 'Default Role' }, ...($roles || []).map(r => ({ value: r.id, label: r.name }))];
 
 	function updateModel(index: number, model: string) {
 		activeModels.update(items => {
